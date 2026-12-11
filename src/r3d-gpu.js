@@ -21,7 +21,8 @@ const RUNE_WEBGPU = {
     if (typeof navigator === 'undefined' || !navigator.gpu) return null
     const adapter = await navigator.gpu.requestAdapter()
     if (!adapter) return null
-    const device = await adapter.requestDevice()
+    const podeRecortar = adapter.features.has('indirect-first-instance')
+    const device = await adapter.requestDevice({ requiredFeatures: podeRecortar ? ['indirect-first-instance'] : [] })
     try {
       const formato = 'rgba8unorm'
       const shader = device.createShaderModule({ code: RUNE_WGSL_OPACO })
@@ -30,7 +31,8 @@ const RUNE_WEBGPU = {
       if (erros.length) throw new Error(erros.map(m => m.message).join('\n'))
       const cena = device.createBindGroupLayout({ entries: [
         { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
-        { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }
+        { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }
       ] })
       const sombras = device.createBindGroupLayout({ entries: [
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
@@ -53,13 +55,57 @@ const RUNE_WEBGPU = {
         primitive: { topology: 'triangle-list' },
         depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 2 }
       })
-      return { adapter, device, formato, cena, sombras, opacos, profundidade }
+      const recorte = podeRecortar ? await device.createComputePipelineAsync({
+        layout: 'auto', compute: { module: device.createShaderModule({ code: RUNE_WGSL_RECORTE }), entryPoint: 'escolher' }
+      }) : null
+      return { adapter, device, formato, cena, sombras, opacos, profundidade, recorte }
     } catch (err) {
       device.destroy()
       throw err
     }
   }
 }
+
+const RUNE_WGSL_INSTANCIA = `
+struct Instancia {
+  modelo: mat4x4f,
+  normal: mat3x3f,
+  cor: vec4f,
+  material: vec4f,
+  esfera: vec4f,
+}
+`
+
+const RUNE_WGSL_RECORTE = `
+${RUNE_WGSL_INSTANCIA}
+struct Desenho {
+  vertices: u32,
+  visiveis: atomic<u32>,
+  verticeInicial: u32,
+  instanciaInicial: u32,
+}
+struct Volume {
+  planos: array<vec4f, 6>,
+}
+@group(0) @binding(0) var<storage, read> objetos: array<Instancia>;
+@group(0) @binding(1) var<storage, read_write> indices: array<u32>;
+@group(0) @binding(2) var<storage, read_write> comandos: array<Desenho>;
+@group(0) @binding(3) var<storage, read> tamanhos: array<u32>;
+@group(0) @binding(4) var<uniform> volume: Volume;
+@compute @workgroup_size(64)
+fn escolher(@builtin(global_invocation_id) id: vec3u) {
+  let lote = id.y;
+  if (id.x >= tamanhos[lote]) { return; }
+  let origem = comandos[lote].instanciaInicial + id.x;
+  let esfera = objetos[origem].esfera;
+  for (var p = 0u; p < 6u; p++) {
+    let plano = volume.planos[p];
+    if (dot(plano.xyz, esfera.xyz) + plano.w < -esfera.w) { return; }
+  }
+  let destino = atomicAdd(&comandos[lote].visiveis, 1u);
+  indices[comandos[lote].instanciaInicial + destino] = origem;
+}
+`
 
 const RUNE_WGSL_OPACO = `
 struct Luz {
@@ -75,12 +121,7 @@ struct Cena {
   solDir: vec4f,
   luzes: array<Luz, 8>,
 }
-struct Instancia {
-  modelo: mat4x4f,
-  normal: mat3x3f,
-  cor: vec4f,
-  material: vec4f,
-}
+${RUNE_WGSL_INSTANCIA}
 struct Fragmento {
   @builtin(position) pos: vec4f,
   @location(0) mundo: vec3f,
@@ -90,6 +131,7 @@ struct Fragmento {
 }
 @group(0) @binding(0) var<uniform> cena: Cena;
 @group(0) @binding(1) var<storage, read> objetos: array<Instancia>;
+@group(0) @binding(2) var<storage, read> indices: array<u32>;
 @group(1) @binding(0) var mapaSombra: texture_depth_2d;
 @group(1) @binding(1) var compararSombra: sampler_comparison;
 
@@ -97,7 +139,7 @@ fn recorte(p: vec4f) -> vec4f {
   return vec4f(p.xy, 0.5 * (p.z + p.w), p.w);
 }
 @vertex fn malha(@location(0) p: vec3f, @location(1) n: vec3f, @builtin(instance_index) i: u32) -> Fragmento {
-  let e = objetos[i];
+  let e = objetos[indices[i]];
   let w = e.modelo * vec4f(p, 1);
   return Fragmento(recorte(cena.vp * w), w.xyz, e.normal * n, e.cor, e.material);
 }
@@ -255,7 +297,11 @@ class RuneRendererGPU {
     const normal = suave === 'facetado' ? g.fn || g.n : suave === 'tudo' ? g.sm || g.n : g.n
     let gpu = this.geos.get(normal)
     if (gpu) this.geos.delete(normal)
-    else gpu = { p: this.buffer(g.p), n: this.buffer(normal), count: g.count }
+    else {
+      const min = g.min || [-1, -1, -1]
+      const max = g.max || [1, 1, 1]
+      gpu = { p: this.buffer(g.p), n: this.buffer(normal), count: g.count, centro: min.map((v, i) => (v + max[i]) * 0.5), raio: Math.hypot(...min.map((v, i) => (max[i] - v) * 0.5)) }
+    }
     this.geos.set(normal, gpu)
     return gpu
   }
@@ -280,16 +326,20 @@ class RuneRendererGPU {
     return Array.from(porGeo, ([g, [sombra, semSombra]]) => ({ g, sombra: sombra.length, ents: sombra.concat(semSombra) }))
   }
 
-  grupos (lotes) {
+  grupos (lotes, usarRecorte) {
     const total = lotes.reduce((n, l) => n + l.ents.length, 0)
-    if (this.instancias.length < total * 36 || !this.instBuffer) {
+    if (this.instancias.length < total * 40 || !this.instBuffer) {
       if (this.instBuffer) this.instBuffer.destroy()
+      if (this.indiceBuffer) this.indiceBuffer.destroy()
+      this.recorteBind = null
       const cap = Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, total))))
-      this.instancias = new Float32Array(cap * 36)
+      this.instancias = new Float32Array(cap * 40)
+      this.indices = Uint32Array.from({ length: cap }, (_, i) => i)
+      this.indiceBuffer = this.d.createBuffer({ size: cap * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
       this.instBuffer = this.d.createBuffer({ size: this.instancias.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
       this.grupo = this.d.createBindGroup({
         layout: this.estado.cena,
-        entries: [{ binding: 0, resource: { buffer: this.cenaBuffer } }, { binding: 1, resource: { buffer: this.instBuffer } }]
+        entries: [{ binding: 0, resource: { buffer: this.cenaBuffer } }, { binding: 1, resource: { buffer: this.instBuffer } }, { binding: 2, resource: { buffer: this.indiceBuffer } }]
       })
     }
     let i = 0
@@ -301,13 +351,51 @@ class RuneRendererGPU {
         const inv = R3D.M.inv(W)
         const cor = R3D.hex(m.color).map(c => c * (m.brilhoFator ?? 1))
         const est = m.estilo || (m.toon === false ? 'suave' : 'cartoon')
-        const j = i++ * 36
+        const j = i++ * 40
         dados.set(W, j)
         dados.set([inv[0], inv[4], inv[8], 0, inv[1], inv[5], inv[9], 0, inv[2], inv[6], inv[10], 0], j + 16)
         dados.set([...cor, 1, m.glow || 0, est === 'cartoon' ? 1 : 0, m.semLuz ? 1 : 0, m.plano ? 1 : 0], j + 28)
+        const centro = R3D.M.xf(W, ...l.g.centro, 1)
+        const tam = m.geo?.raw ? 1e12 : l.g.raio * Math.max(Math.abs(e.sx ?? 1), Math.abs(e.sy ?? 1), Math.abs(e.sz ?? 1), m.gizmo || 0)
+        dados.set([centro[0], centro[1], centro[2], tam], j + 36)
       }
     }
-    if (total) this.d.queue.writeBuffer(this.instBuffer, 0, dados.subarray(0, total * 36))
+    if (total) this.d.queue.writeBuffer(this.instBuffer, 0, dados.subarray(0, total * 40))
+    if (total && !usarRecorte) this.d.queue.writeBuffer(this.indiceBuffer, 0, this.indices.subarray(0, total))
+  }
+
+  recortar (cmd, lotes, C) {
+    const n = lotes.length
+    if (this.capLotes === undefined || this.capLotes < n) {
+      if (this.comandos) this.comandos.destroy()
+      if (this.tamanhos) this.tamanhos.destroy()
+      this.capLotes = Math.max(16, 2 ** Math.ceil(Math.log2(n)))
+      this.comandos = this.d.createBuffer({ size: this.capLotes * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC })
+      this.tamanhos = this.d.createBuffer({ size: this.capLotes * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      this.recorteBind = null
+    }
+    if (!this.planos) this.planos = this.d.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    if (!this.recorteBind) this.recorteBind = this.d.createBindGroup({
+      layout: this.estado.recorte.getBindGroupLayout(0),
+      entries: [this.instBuffer, this.indiceBuffer, this.comandos, this.tamanhos, this.planos].map((buffer, binding) => ({ binding, resource: { buffer } }))
+    })
+    const desenhos = new Uint32Array(n * 4)
+    const tam = new Uint32Array(n)
+    let maiores = 0
+    lotes.forEach((l, i) => {
+      desenhos.set([l.g.count, 0, 0, l.inicio], i * 4)
+      tam[i] = l.ents.length
+      maiores = Math.max(maiores, tam[i])
+    })
+    const planos = new Float32Array(this.r.planos(R3D.M.mul(C.P, C.V)).flat())
+    this.d.queue.writeBuffer(this.comandos, 0, desenhos)
+    this.d.queue.writeBuffer(this.tamanhos, 0, tam)
+    this.d.queue.writeBuffer(this.planos, 0, planos)
+    const compute = cmd.beginComputePass()
+    compute.setPipeline(this.estado.recorte)
+    compute.setBindGroup(0, this.recorteBind)
+    compute.dispatchWorkgroups(Math.ceil(maiores / 64), n)
+    compute.end()
   }
 
   luzes (o, C, lotes) {
@@ -402,10 +490,13 @@ class RuneRendererGPU {
     const alvo = this.alvo
     const C = this.r.camera(o.cam, o.vw || w, o.vh || h)
     const lotes = this.lotes(o)
-    this.grupos(lotes)
+    const total = lotes.reduce((n, l) => n + l.ents.length, 0)
+    const recorte = !!this.estado.recorte && !o.semFrustum && total >= 128 && lotes.length <= 1024
+    this.grupos(lotes, recorte)
     const sombras = this.luzes(o, C, lotes)
     const raios = R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
+    if (recorte) this.recortar(cmd, lotes, C)
     const sombra = cmd.beginRenderPass({
       colorAttachments: [],
       depthStencilAttachment: { view: this.sombraView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' }
@@ -428,10 +519,11 @@ class RuneRendererGPU {
     opacos.setPipeline(this.estado.opacos)
     opacos.setBindGroup(0, this.grupo)
     opacos.setBindGroup(1, this.sombraBind)
-    for (const l of lotes) {
+    for (const [i, l] of lotes.entries()) {
       opacos.setVertexBuffer(0, l.g.p)
       opacos.setVertexBuffer(1, l.g.n)
-      opacos.draw(l.g.count, l.ents.length, 0, l.inicio)
+      if (recorte) opacos.drawIndirect(this.comandos, i * 16)
+      else opacos.draw(l.g.count, l.ents.length, 0, l.inicio)
     }
     opacos.end()
     if (raios.n) this.raios(cmd, alvo, raios.dados)
@@ -448,6 +540,7 @@ class RuneRendererGPU {
       }
       alvo.leitura.unmap()
       this.contagemLotes = lotes.length
+      this.recorteUsado = recorte
       this.quadro = { C, pixels: alvo.pixels, contagem: lotes.reduce((n, l) => n + l.ents.length, 0) }
     }).catch(err => {
       if (this.alvo === alvo) {
@@ -506,7 +599,7 @@ class RuneRendererGPU {
     this.cenaBuffer.destroy()
     this.sombra.destroy()
     if (this.raiosBuffer) this.raiosBuffer.destroy()
-    if (this.instBuffer) this.instBuffer.destroy()
+    for (const b of [this.instBuffer, this.indiceBuffer, this.comandos, this.tamanhos, this.planos]) if (b) b.destroy()
     for (const g of this.geos.values()) {
       g.p.destroy()
       g.n.destroy()

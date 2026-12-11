@@ -82,7 +82,35 @@ async function rodar () {
       await r.gpu?.pendente
       r.liberar()
       const medidas = await BENCH.medirOpacos()
-      return { medidas, adapter: true, gpuBackend, fallback, lotes, diff: diff / (cv.width * cv.height * 3), mudou, sombra, erros, glPng, gpuPng }
+      let recorte = null
+      if (estado.recorte) {
+        const c = { ...o, ents: Array.from({ length: 256 }, (_, i) => {
+          const obj = e('peça-' + i, i % 128 < 18 ? (i % 18) / 10 - 0.85 : 90 + i, i >= 128 ? -0.48 : 0.48, '#a099da', i < 128 ? 'cube' : 'sphere')
+          obj.sx = obj.sy = obj.sz = 0.18
+          return obj
+        }) }
+        const outro = new R.R3D.Renderer(cv.cloneNode())
+        outro.render(c)
+        await outro.gpu?.pendente
+        const gpu = outro.gpu
+        const b = estado.device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })
+        const cmd = estado.device.createCommandEncoder()
+        cmd.copyBufferToBuffer(gpu.comandos, 0, b, 0, 32)
+        estado.device.queue.submit([cmd.finish()])
+        await b.mapAsync(GPUMapMode.READ)
+        const indiretos = Array.from(new Uint32Array(b.getMappedRange()))
+        b.unmap()
+        b.destroy()
+        const cortado = gpu.quadro.pixels.slice()
+        c.semFrustum = true
+        outro.render(c)
+        await gpu.pendente
+        const direto = gpu.quadro.pixels
+        const diff = cortado.reduce((n, v, i) => n + Math.abs(v - direto[i]), 0) / cortado.length
+        outro.liberar()
+        recorte = { indiretos, diff }
+      }
+      return { medidas, recorte, adapter: true, gpuBackend, fallback, lotes, diff: diff / (cv.width * cv.height * 3), mudou, sombra, erros, glPng, gpuPng }
     })
     if (!r.adapter) {
       assert.equal(r.backend, 'webgl2')
@@ -97,6 +125,11 @@ async function rodar () {
     assert.ok(r.diff < 11, 'diferença média entre os renderizadores: ' + r.diff)
     assert.ok(r.sombra > 60, 'o passe de profundidade precisa produzir uma sombra')
     assert.deepEqual(r.erros, [])
+    if (r.recorte) {
+      assert.deepEqual([r.recorte.indiretos[1], r.recorte.indiretos[5], r.recorte.indiretos[7]], [18, 18, 128])
+      assert.ok(r.recorte.diff < 0.5, 'o recorte preserva a imagem')
+      console.log('Compute: 36 de 256 instâncias visíveis em dois lotes. Diferença:', r.recorte.diff)
+    } else console.log('Desenho indireto indisponível. O caminho de desenho direto foi verificado.')
     for (const [nome, data] of [['webgl2', r.glPng], ['webgpu', r.gpuPng]]) {
       if (process.env.RUNE_CAPTURA) await writeFile(process.env.RUNE_CAPTURA + '-' + nome + '.png', Buffer.from(data.split(',')[1], 'base64'))
     }
