@@ -39,4 +39,4 @@ jobs:
           awk -v v="NOVO NA $V" '$0==v{p=1;print "Novo na " substr($0,9);next} p&&/^NOVO NA /{exit} p' LEIA-ME.txt > notas.txt
           printf '\nDownloads\n- RuneEngine-Instalador.exe: instalador para Windows\n- RuneEngine.exe: Windows sem instalar\n- RuneEngine-%s-linux.tar.gz: Linux (tem instalar.sh dentro)\n- rune-engine.html: abre direto no navegador\n- RuneEngine-%s-portatil.zip: tudo junto, com o código-fonte\n' "$V" "$V" >> notas.txt
           gh release create "v$V" --title "Rune Engine $V" --notes-file notas.txt \
-            dist/RuneEngine-Instalador.exe dist/RuneEngine.exe "dist/RuneEngine-$V-linux.tar.gz" dist/rune-engine.html "dist/RuneEngine-$V-portatil.zip"
+            dist/RuneEngine-Instalador.exe dist/RuneEngine.exe "dist/RuneEngine-$V-linux.tar.gz" dist/rune-engine.html "dist/RuneEngine-$V-portatil.zip" dist/SHA256SUMS.txt

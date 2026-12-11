@@ -1,4 +1,12 @@
-const EN_TXT = `Não deu pra fechar	Could not close
+const EN_TXT = `Rune {versao} disponível	Rune {versao} available
+Ver novidades	What's new
+Atualizar a Rune?	Update Rune?
+A Rune vai baixar a nova versão e reiniciar.	Rune will download the new version and restart.
+Atualizando a Rune…	Updating Rune…
+Baixando e conferindo a nova versão.	Downloading and verifying the new version.
+Não deu pra atualizar	Could not update
+Procurar atualizações	Check for updates
+Não deu pra fechar	Could not close
 Caminho inválido na pasta do projeto	Invalid path in the project folder
 Recomendado para projetos novos.	Recommended for new projects.
 Backup recuperado. Salve o projeto para guardar as mudanças.	Backup restored. Save the project to keep the changes.
