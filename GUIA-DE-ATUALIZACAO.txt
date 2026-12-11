@@ -1,3 +1,7 @@
+1.31.5 | AVISO DE ATUALIZAÇÃO
+A Rune avisa sobre novas releases do GitHub. No Windows, o botão Atualizar
+baixa e confere o executável antes de substituir a versão em uso.
+
 1.31.4 | TÍTULO E FECHAMENTO
 A janela indica o projeto atual e as mudanças pendentes.
 O WebView2 oferece Salvar, Não salvar e Cancelar ao fechar.

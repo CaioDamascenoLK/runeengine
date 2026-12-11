@@ -1,5 +1,6 @@
 import base64
 import gzip
+import hashlib
 import json
 import os
 import pathlib
@@ -227,3 +228,11 @@ if __name__ == '__main__':
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, stub_exe.read_bytes())
         print('Pronto:', saida, f'({saida.stat().st_size // 1048576} MB)')
+        arquivos = (DIST / 'RuneEngine.exe', DIST / 'RuneEngine-Instalador.exe', DIST / 'rune-engine.html',
+                    DIST / f'{nome}-linux.tar.gz', saida)
+        linhas = []
+        for arq in arquivos:
+            with arq.open('rb') as f:
+                linhas.append(f'{hashlib.file_digest(f, "sha256").hexdigest()}  {arq.name}\n')
+        gravar(DIST / 'SHA256SUMS.txt', ''.join(linhas))
+        print('Pronto:', DIST / 'SHA256SUMS.txt')

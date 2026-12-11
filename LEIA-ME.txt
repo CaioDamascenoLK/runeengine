@@ -1,10 +1,16 @@
-RUNE ENGINE 1.31.4
+RUNE ENGINE 1.31.5
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.31.5
+- O launcher avisa quando há uma versão nova. A tela inicial tem a opção
+  Procurar atualizações.
+- No Windows, a Rune pode baixar, conferir e instalar o executável da
+  release. No Linux, use Ver novidades para ir até a página de downloads.
 
 NOVO NA 1.31.4
 - A janela mostra o nome do projeto. O ponto ao lado do nome indica

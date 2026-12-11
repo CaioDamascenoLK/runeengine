@@ -242,6 +242,43 @@ async function backupsDialog () {
     toast(T('Não deu pra abrir') + ': ' + err.message, 'err', 6000)
   }
 }
+let hostAvisoAtualizacao = null
+async function hostAcaoAtualizacao (acao, caminho) {
+  const q = caminho ? '?' + new URLSearchParams({ caminho }) : ''
+  const r = await hostFetch('/rune/atualizacao/' + acao + q, { method: 'POST' })
+  if (!r.ok) throw new Error((await r.text()).trim())
+}
+async function hostAtualizar () {
+  if (!await ask(T('Atualizar a Rune?'), T('A Rune vai baixar a nova versão e reiniciar.'), T('Atualizar'))) return
+  if (!await guardDirty()) return
+  if (ED.dirty) await hostBackup()
+  const item = ED.P && hostProjeto(ED.disk, ED.pasta, ED.P)
+  const b = busy(T('Atualizando a Rune…'), T('Baixando e conferindo a nova versão.'))
+  try {
+    await hostAcaoAtualizacao('instalar', item && item.caminho)
+  } catch (err) {
+    b.close()
+    toast(T('Não deu pra atualizar') + ': ' + err.message, 'err', 7000)
+  }
+}
+async function hostChecarAtualizacao () {
+  if (hostAvisoAtualizacao) hostAvisoAtualizacao.remove()
+  if (!HOST.on || !LS.get('procurar-atualizacoes', true)) return
+  try {
+    const r = await hostFetch('/rune/atualizacao')
+    if (!r.ok) return
+    const info = await r.json()
+    if (!info.nova || !LS.get('procurar-atualizacoes', true)) return
+    if (hostAvisoAtualizacao) hostAvisoAtualizacao.remove()
+    const novidades = h('button', { class: 'bsm', onclick: () => hostAcaoAtualizacao('novidades').catch(err => toast(err.message, 'err', 6000)) }, T('Ver novidades'))
+    const instalar = info.instalavel ? h('button', { class: 'bsm', onclick: hostAtualizar }, T('Atualizar')) : null
+    const fechar = h('button', { class: 'bsm', title: T('Fechar'), 'aria-label': T('Fechar'), onclick: () => hostAvisoAtualizacao.remove() }, ic('x'))
+    hostAvisoAtualizacao = h('div', { class: 'host-atualizacao' }, h('span', null, T('Rune {versao} disponível').replace('{versao}', info.versao)), novidades, instalar, fechar)
+    document.body.append(hostAvisoAtualizacao)
+  } catch (err) {
+    console.warn(err.message)
+  }
+}
 function hostStart () {
   if (!HOST.on) return
   let busy = false
@@ -269,6 +306,8 @@ function hostStart () {
   tick()
   setInterval(tick, 8000)
   setInterval(hostBackup, 120000)
+  hostChecarAtualizacao()
+  setInterval(hostChecarAtualizacao, 21600000)
   window.addEventListener('pagehide', () => {
     try {
       navigator.sendBeacon('/rune/tchau?id=' + HOST.id + '&t=' + HOST.token)

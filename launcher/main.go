@@ -51,6 +51,16 @@ func main() {
 	}
 	args := os.Args[1:]
 	for _, a := range args {
+		if a == "--apos-atualizar" {
+			for i := 0; i < 40; i++ {
+				c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", porta), 100*time.Millisecond)
+				if err != nil {
+					break
+				}
+				c.Close()
+				time.Sleep(250 * time.Millisecond)
+			}
+		}
 		if a == "--desinstalar" {
 			desinstalar()
 			return
@@ -254,6 +264,9 @@ func rotas() http.Handler {
 	m.HandleFunc("/rune/dialogo", rotaDialogo)
 	m.HandleFunc("/rune/backup", rotaBackup)
 	m.HandleFunc("/rune/recurso", rotaRecurso)
+	m.HandleFunc("/rune/atualizacao", rotaAtualizacao)
+	m.HandleFunc("/rune/atualizacao/novidades", rotaAtualizacao)
+	m.HandleFunc("/rune/atualizacao/instalar", rotaAtualizacao)
 	m.HandleFunc("/rune/recentes", rotaRecentes)
 	m.HandleFunc("/rune/recentes/abrir", rotaRecentes)
 	m.HandleFunc("/rune/recentes/tirar", rotaRecentes)

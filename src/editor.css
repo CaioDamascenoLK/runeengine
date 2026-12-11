@@ -1306,3 +1306,5 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 .st-recente-abrir:hover:not(:disabled) { color: var(--cy2) }
 .st-recente-abrir :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .st-recente-abrir small { color: var(--tx2) }
+
+.host-atualizacao { position: fixed; right: 16px; bottom: 16px; z-index: 95; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: calc(100vw - 32px); padding: 10px 12px; border: 1px solid #765aab; border-radius: 10px; background: #1b142b; color: var(--tx); font-size: 13px }

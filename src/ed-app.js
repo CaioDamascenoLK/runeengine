@@ -1162,7 +1162,11 @@ const START = {
     if (HOST.on) {
       const lista = h('ul', { class: 'st-recentes' })
       const reabrir = h('input', { type: 'checkbox', checked: LS.get('reabrir-ultimo', false), onchange: ev => LS.set('reabrir-ultimo', ev.target.checked) })
-      inner.append(h('section', { class: 'st-recente-sec' }, h('h2', { class: 'st-h' }, T('Recentes')), lista, h('label', null, reabrir, T('Abrir o último projeto ao iniciar'))))
+      const atualizar = h('input', { type: 'checkbox', checked: LS.get('procurar-atualizacoes', true), onchange: ev => {
+        LS.set('procurar-atualizacoes', ev.target.checked)
+        hostChecarAtualizacao()
+      } })
+      inner.append(h('section', { class: 'st-recente-sec' }, h('h2', { class: 'st-h' }, T('Recentes')), lista, h('label', null, reabrir, T('Abrir o último projeto ao iniciar')), h('label', null, atualizar, T('Procurar atualizações'))))
       this.recentes(lista)
     }
     const sm = h('div', { class: 'st-samples' })

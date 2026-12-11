@@ -323,6 +323,17 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   X nesse modo, a confirmação fica a cargo do navegador. O atalho do
   instalador usa `StartupWMClass=RuneEngine` e o ícone `rune-engine`.
 
+## Atualizações (1.31.5)
+
+- O launcher consulta a última release do GitHub com timeout de quatro
+  segundos. Guarda o resultado, inclusive falhas, por seis horas.
+- No Windows, o instalador da atualização confere o tamanho do asset e
+  o SHA-256 publicado antes de trocar o executável. Se a troca ou o início
+  do processo falhar, tenta restaurar o anterior. A execução nova espera
+  a porta do launcher anterior liberar.
+- `build.py --portatil` gera `dist/SHA256SUMS.txt`, publicado pelo workflow
+  junto aos pacotes da release.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
