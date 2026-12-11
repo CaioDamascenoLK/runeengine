@@ -601,6 +601,47 @@ const BENCH = {
     }
     this.item('usabilidade', 'Achar ferramentas na busca (Ctrl+K)', ok === buscas.length, ok / buscas.length * 3, 3, `${ok}/${buscas.length}`)
   },
+  async medirOpacos () {
+    const cv = h('canvas', { width: 320, height: 180 })
+    const r = new R.R3D.Renderer(cv)
+    if (!r.ok || !r.v2) {
+      r.liberar()
+      return {}
+    }
+    const cena = {
+      scene: { bg: '#221a31', ambient: '#493e56', sun: { power: 0.8 } },
+      cam: { eye: [17, 16, 20], target: [0, 0, 0] },
+      ents: Array.from({ length: 144 }, (_, i) => {
+        const e = R.newEntity('Cubo', '3d')
+        Object.assign(e, { x: i % 12 - 5.5, z: Math.floor(i / 12) - 5.5, y: 0.4 })
+        e.c.mesh = { shape: 'cube', estilo: 'suave', color: i % 2 ? '#8aa9ea' : '#ee927a' }
+        return e
+      })
+    }
+    const estado = await RUNE_WEBGPU.iniciar()
+    const antes = R.R3D.opc.backend
+    const medidas = {}
+    try {
+      for (const modo of ['webgl2', 'webgpu']) {
+        if (modo === 'webgpu' && !estado) continue
+        R.R3D.opc.backend = modo
+        const quadro = async () => {
+          r.render(cena)
+          r.gl.finish()
+          if (modo === 'webgpu') await estado.device.queue.onSubmittedWorkDone()
+        }
+        await quadro()
+        if (r.backend !== modo) continue
+        const t = this.agora()
+        for (const _ of Array.from({ length: 8 })) await quadro()
+        medidas[modo] = (this.agora() - t) / 8
+      }
+    } finally {
+      R.R3D.opc.backend = antes
+      r.liberar()
+    }
+    return medidas
+  },
   async testeCompat () {
     this.fase('Compatibilidade')
     await this.novo('3d')
@@ -614,6 +655,10 @@ const BENCH = {
       gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
     }
     this.gpu = gpu
+    const medidas = await this.medirOpacos()
+    for (const [modo, nome] of [['webgl2', 'WebGL2'], ['webgpu', 'WebGPU']]) {
+      this.item('compat', T('Malhas opacas') + ' · ' + nome, null, 0, 0, medidas[modo] === undefined ? T('Indisponível') : this.f1(medidas[modo]) + ' ms')
+    }
     this.item('compat', 'WebGL 2', !!(r && r.v2), r && r.v2 ? 3 : r && r.ok ? 1.5 : 0, 3, r ? r.backend : T('sem 3D'))
     const comp = !!(r && r.ok && r.nc >= 8 && r.ter4 && r.tuR >= 0)
     this.item('compat', 'Shader completo (8 sombras, terreno de 4 camadas, chuva)', comp, r && r.ok ? (r.nc >= 8 ? 1.5 : 0.7) + (r.ter4 ? 0.8 : 0) + (r.tuR >= 0 ? 0.7 : 0) : 0, 3, r && r.ok ? `${r.nc} ${T('sombras')}, ${T('terreno')} ${r.ter4 ? '4' : '2'}, ${T('mapa da chuva')} ${r.tuR >= 0 ? T('sim') : T('não')}` : '—')

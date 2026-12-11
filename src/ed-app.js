@@ -538,6 +538,7 @@ function topMenu (name, btn) {
     ajuda: () => [
       { label: 'Atalhos do teclado', icon: 'help', act: showKeys },
       { label: 'Benchmark da Rune', sub: 'Testa e dá uma nota de 0 a 100 neste computador', icon: 'check', act: () => BENCH.perguntar() },
+      { label: T('Renderizador 3D…'), icon: 'gear', act: escolherRenderizador },
       { label: T('Perfil de desempenho 3D'), icon: 'check', act: () => BENCH.perf3D() },
       { label: 'Como funcionam as Runas', icon: 'rune', act: showRunasHelp },
       { label: 'JavaScript na Rune', icon: 'code', act: () => {
@@ -878,6 +879,22 @@ async function openProject (P, o) {
   autosave()
   hostRegistrarProjeto()
   if (P.cs16 && P.cs16.pedir && !P.cs16.montado && typeof GOLDSRC !== 'undefined') setTimeout(() => GOLDSRC.pedir(), 350)
+}
+async function escolherRenderizador () {
+  const atual = R.R3D.opc.backend
+  const opcoes = [['auto', T('Automático')], ['webgpu', 'WebGPU'], ['webgl2', 'WebGL2']]
+  const sel = h('select', { 'aria-label': T('Renderizador 3D…') }, opcoes.map(([k, v]) => h('option', { value: k }, v)))
+  sel.value = atual
+  const ok = await modal({
+    title: T('Renderizador 3D…'),
+    text: T('WebGPU é experimental. Cenas com recursos avançados continuam usando WebGL2.'),
+    body: sel,
+    acts: [{ label: T('Cancelar'), value: false }, { label: T('Aplicar'), value: true, kind: 'pri' }]
+  })
+  if (!ok) return
+  R.R3D.opc.backend = LS.set('renderizador-3d', sel.value) || sel.value
+  VIEW.dirty = true
+  if (sel.value === 'webgpu' && !await RUNE_WEBGPU.iniciar()) toast(T('WebGPU indisponível. A Rune vai usar WebGL2.'), 'info', 6000)
 }
 async function trocarIdioma () {
   const novo = I18N.lang === 'en' ? 'pt' : 'en'

@@ -344,6 +344,18 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - O teste intercepta o aviso de atualização no editor. O teste Go
   verifica o tamanho e SHA-256 sem baixar ou executar uma release.
 
+## WebGPU experimental (1.32.0)
+
+- `r3d-gpu.js` tem o passe de malhas opacas por instância, luz pontual e
+  direcional e um mapa de sombras solar. Usa as malhas e matrizes do
+  renderizador atual, com uma apresentação no canvas WebGL existente.
+- `R3D.opc.backend` seleciona Automático, WebGPU ou WebGL2. A decisão é por
+  quadro. Textura, transparência, água, PBR, pós-processamento e ferramentas
+  que dependem do desenho WebGL usam a reserva.
+- `node testes/rodar.js webgpu` compara uma cena opaca nas duas APIs, verifica
+  a sombra e testa a reserva. Se o navegador não oferecer adaptador WebGPU,
+  o teste verifica WebGL2 e registra que pulou a comparação.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
