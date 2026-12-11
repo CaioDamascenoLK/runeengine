@@ -61,7 +61,8 @@ const VIEW = {
         const dt = Math.min(0.05, Math.max(0, (t - (this.fxT || t)) / 1000))
         if (OSSO.tick(dt)) this.dirty = true
         const three = sc.mode === '3d'
-        for (const e of sc.ents) if (e.c.particles && e.active !== false) R.partStep(e, this.pst(e), dt, three, t / 1000)
+        const vento = three && sc.ents.some(e => e.c.particles && R.PARTS[e.c.particles.preset]?.forma) ? this.climaOpEd(sc)?.vento : null
+        for (const e of sc.ents) if (e.c.particles && e.active !== false) R.partStep(e, this.pst(e), dt, three, t / 1000, three ? R.partMeio(e, sc.ents, vento) : null)
         for (const e of sc.ents) if (e.c.chuva && e.active !== false) R.chuvaStep(this.chuvaG(), e, this.chs(e), dt)
         for (const e of sc.ents) if (e.c.cardume && e.active !== false) R.cardumeStep(e, this.cds(e), dt, R.cardumeMeio(e, sc.ents, ED.A))
         if (sc.mode === '3d') {

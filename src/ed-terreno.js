@@ -811,6 +811,7 @@ const TERR = {
     if (v.tipo === 'arvore' || v.tipo === 'pinheiro' || v.tipo === 'flores') rows.push(INSP.row(v.tipo === 'flores' ? T('Cor do caule') : T('Cor do tronco'), INSP.color(v, 'cor2', r)))
     rows.push(INSP.row(T('Tamanho (m)'), INSP.num(v, 'tam', { on: r })))
     rows.push(INSP.row(T('Faz sombra'), INSP.toggle(v, 'sombra', r)))
+    rows.push(INSP.row(T('Balanço no vento'), INSP.num(v, 'balanco', { min: 0, max: 1.5, step: 0.05, on: r })))
     const dens = h('div', { class: 'rng' }, this.rng('dens', 0.1, 3, 0.05, this.dens, x => {
       this.dens = x
       this.syncNum()
