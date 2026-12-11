@@ -210,7 +210,7 @@ const PASTA = {
       }
     }
     await Promise.all([trab(), trab(), trab(), trab()])
-    if (bk.ultimo.get(bk.manifesto) !== mtxt) await bk.gravar(bk.manifesto, mtxt)
+    if (bk.ultimo.get(bk.manifesto) !== mtxt || (bk.tipo === 'host' && muda.length)) await bk.gravar(bk.manifesto, mtxt)
     const velhos = Array.from(bk.ultimo.keys()).filter(p => p !== bk.manifesto && !arqs.has(p))
     for (const p of velhos) {
       try {

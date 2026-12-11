@@ -151,6 +151,7 @@ function markSaved (msg) {
   document.body.classList.remove('dirty')
   setSaveState('Salvo')
   autosave()
+  hostRegistrarProjeto()
   if (msg) toast(msg, 'ok')
 }
 const HOST = { on: !!(window.RUNE_HOST && window.RUNE_HOST.token), token: window.RUNE_HOST ? window.RUNE_HOST.token : '', id: Math.random().toString(36).slice(2) }
@@ -169,16 +170,96 @@ async function hostGravar (caminho, blob) {
   const r = await hostFetch('/rune/salvar?caminho=' + encodeURIComponent(caminho), { method: 'POST', body: blob })
   if (!r.ok) throw new Error(await r.text())
 }
+function hostProjeto (disk, pasta, P) {
+  const caminho = pasta && pasta.tipo === 'host' ? pasta.caminho : disk
+  if (!HOST.on || !caminho) return null
+  return { caminho, nome: P.name, tipo: pasta ? 'pasta' : 'arquivo' }
+}
+async function hostRecentes (acao = '', item) {
+  const r = await hostFetch('/rune/recentes' + acao, item ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) } : undefined)
+  if (!r.ok) throw new Error((await r.text()).trim())
+  return r.status === 204 ? null : r.json()
+}
+function hostRegistrarProjeto () {
+  const item = hostProjeto(ED.disk, ED.pasta, ED.P)
+  if (item) hostRecentes('/registrar', item).catch(err => console.warn(err.message))
+}
+async function hostAbrirRecente (caminho) {
+  if (!await guardDirty()) return
+  try {
+    const item = await hostRecentes('/abrir', { caminho })
+    await hostOpen(item.caminho, true)
+  } catch (err) {
+    toast(T('Não deu pra abrir') + ': ' + err.message, 'err', 6000)
+  }
+}
+async function hostBackup () {
+  if (!HOST.on || !ED.P || !ED.dirty || (typeof BENCH !== 'undefined' && BENCH.rodando)) return
+  CODE.commit()
+  const P = ED.P
+  try {
+    const r = await hostFetch('/rune/backup?id=' + encodeURIComponent(P.id), { method: 'POST', body: serial(P) })
+    if (!r.ok) throw new Error((await r.text()).trim())
+  } catch (err) {
+    console.warn(err.message)
+  }
+}
+async function hostLerBackup (filtro) {
+  const r = await hostFetch('/rune/backup?' + new URLSearchParams(filtro))
+  if (!r.ok) throw new Error((await r.text()).trim())
+  return r.json()
+}
+async function hostRestaurarBackup (item) {
+  const P = await hostLerBackup({ id: item.id, arquivo: item.arquivo })
+  const mesmo = ED.P && ED.P.id === P.id
+  await openProject(P, { disk: mesmo ? ED.disk : null, pasta: mesmo ? ED.pasta : null, dirty: true })
+  toast(T('Backup recuperado. Salve o projeto para guardar as mudanças.'), 'ok', 7000)
+}
+function horaBackup (data, dia) {
+  const idioma = I18N.lang === 'en' ? 'en-US' : 'pt-BR'
+  const formato = dia ? { dateStyle: 'short', timeStyle: 'short' } : { timeStyle: 'short' }
+  return new Date(data).toLocaleString(idioma, formato)
+}
+async function hostOferecerBackup (caminho) {
+  const P = ED.P
+  try {
+    const [item] = await hostLerBackup({ id: P.id, caminho })
+    if (!item || ED.P !== P || ED.dirty) return
+    const recuperar = await ask(T('Recuperar as mudanças de {hora}?').replace('{hora}', horaBackup(item.data)), T('Há um backup mais novo que o projeto salvo.'), T('Recuperar'))
+    if (recuperar && ED.P === P) await hostRestaurarBackup(item)
+  } catch (err) {
+    console.warn(err.message)
+  }
+}
+async function backupsDialog () {
+  try {
+    const itens = await hostLerBackup(ED.P ? { id: ED.P.id } : {})
+    const lista = h('div', { class: 'st-recentes' }, itens.map(item =>
+      h('button', { class: 'bsm', onclick: () => modalDone && modalDone(item) }, horaBackup(item.data, true), ED.P ? '' : ' · ' + item.id)))
+    const item = await modal({ title: T('Backups automáticos…'), text: itens.length ? T('Escolha um backup pra restaurar.') : T('Nenhum backup encontrado.'), body: lista, acts: [{ label: T('Cancelar'), value: null }] })
+    if (item && await guardDirty()) await hostRestaurarBackup(item)
+  } catch (err) {
+    toast(T('Não deu pra abrir') + ': ' + err.message, 'err', 6000)
+  }
+}
 function hostStart () {
   if (!HOST.on) return
   let busy = false
+  let inicio = true
   const tick = async () => {
     if (busy) return
     busy = true
     try {
       const r = await hostFetch('/rune/vivo?id=' + HOST.id)
       const j = await r.json()
-      for (const c of j.abrir || []) await hostOpen(c)
+      const fila = j.abrir || []
+      const reabrir = inicio && !fila.length && !ED.P && LS.get('reabrir-ultimo', false)
+      inicio = false
+      for (const c of fila) await hostOpen(c)
+      if (reabrir) {
+        const recentes = await hostRecentes()
+        if (!ED.P && recentes[0] && !recentes[0].faltando) await hostAbrirRecente(recentes[0].caminho)
+      }
     } catch (err) {
       busy = false
       return
@@ -187,6 +268,7 @@ function hostStart () {
   }
   tick()
   setInterval(tick, 8000)
+  setInterval(hostBackup, 120000)
   window.addEventListener('pagehide', () => {
     try {
       navigator.sendBeacon('/rune/tchau?id=' + HOST.id + '&t=' + HOST.token)
@@ -217,10 +299,11 @@ async function hostOpen (path, guarded) {
     const P = JSON.parse(txt)
     if (PASTA.ehPasta(P)) {
       await PASTA.abrirCom(new PastaHost(path), P)
-      return
+    } else {
+      await openProject(P, { disk: path })
+      toast(`“${ED.P.name}” aberto.`, 'ok')
     }
-    await openProject(P, { disk: path })
-    toast(`“${ED.P.name}” aberto.`, 'ok')
+    await hostOferecerBackup(path)
   } catch (err) {
     toast('Não deu pra abrir: ' + err.message, 'err', 5000)
   }

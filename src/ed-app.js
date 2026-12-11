@@ -504,6 +504,7 @@ function topMenu (name, btn) {
       { label: 'Importar projeto HTML…', sub: 'Traz um jogo ou app feito em HTML, CSS e JS', icon: 'import', act: () => IMPORT.start() },
       '-',
       { label: 'Salvar', icon: 'save', kbd: 'Ctrl+S', act: () => saveProject(false) },
+      HOST.on ? { label: 'Backups automáticos…', icon: 'save', act: () => backupsDialog() } : null,
       { label: 'Salvar como…', icon: 'save', kbd: 'Ctrl+Shift+S', act: () => saveProject(true) },
       '-',
       { head: 'Exemplos' }
@@ -873,9 +874,10 @@ async function openProject (P, o) {
   refresh('all')
   VIEW.size()
   VIEW.home()
-  setSaveState(opt.handle || opt.disk || opt.pasta ? 'Salvo' : opt.fresh ? 'Novo' : 'Aberto')
+  setSaveState(opt.dirty ? 'Alterado' : opt.handle || opt.disk || opt.pasta ? 'Salvo' : opt.fresh ? 'Novo' : 'Aberto')
   document.title = `${P.name} · Rune Engine`
   autosave()
+  hostRegistrarProjeto()
   if (P.cs16 && P.cs16.pedir && !P.cs16.montado && typeof GOLDSRC !== 'undefined') setTimeout(() => GOLDSRC.pedir(), 350)
 }
 async function trocarIdioma () {
@@ -1158,6 +1160,12 @@ const START = {
         }
       } }, h('span', { class: 'ico' }, ic('play')), h('span', { class: 'tx' }, h('small', null, T('Continuar de onde parou')), h('b', null, auto.name)), h('span', { class: 'when' }, `${when.toLocaleDateString(loc)} · ${when.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}`)))
     }
+    if (HOST.on) {
+      const lista = h('ul', { class: 'st-recentes' })
+      const reabrir = h('input', { type: 'checkbox', checked: LS.get('reabrir-ultimo', false), onchange: ev => LS.set('reabrir-ultimo', ev.target.checked) })
+      inner.append(h('section', { class: 'st-recente-sec' }, h('h2', { class: 'st-h' }, T('Recentes')), lista, h('label', null, reabrir, T('Abrir o último projeto ao iniciar'))))
+      this.recentes(lista)
+    }
     const sm = h('div', { class: 'st-samples' })
     const jobs = []
     for (const s of SAMPLES) {
@@ -1203,6 +1211,29 @@ const START = {
     setTimeout(async () => {
       for (const j of jobs) await j()
     }, 60)
+  },
+  async recentes (lista) {
+    try {
+      const itens = await hostRecentes()
+      const loc = I18N.lang === 'en' ? 'en-US' : 'pt-BR'
+      const tempo = new Intl.RelativeTimeFormat(loc, { numeric: 'auto' })
+      lista.replaceChildren(...itens.map(item => {
+        const dias = Math.max(0, Math.floor((Date.now() - Date.parse(item.data)) / 86400000))
+        const pasta = item.caminho.slice(0, Math.max(item.caminho.lastIndexOf('/'), item.caminho.lastIndexOf('\\')) + 1)
+        const abrir = h('button', { class: 'st-recente-abrir', disabled: item.faltando || false, onclick: () => hostAbrirRecente(item.caminho) }, h('b', null, item.nome), h('small', { title: pasta }, pasta))
+        const tirar = h('button', { class: 'bsm', title: T('Tirar dos recentes'), 'aria-label': T('Tirar dos recentes'), onclick: async () => {
+          try {
+            await hostRecentes('/tirar', { caminho: item.caminho })
+            await this.recentes(lista)
+          } catch (err) {
+            toast(err.message, 'err', 6000)
+          }
+        } }, ic('x'))
+        return h('li', null, abrir, h('small', null, item.faltando ? T('Arquivo não encontrado') : tempo.format(-dias, 'day')), tirar)
+      }))
+    } catch (err) {
+      lista.replaceChildren(h('li', null, T('Não deu pra carregar os recentes.')))
+    }
   },
   async installed (sm) {
     let list = []

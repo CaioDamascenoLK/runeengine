@@ -285,6 +285,23 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Windows usa os diálogos COM no modo STA. Linux procura Zenity e KDialog. `RUNE_TESTE_DIALOGO` permite testar o fluxo de arquivo com o launcher em Chromium headless.
 - Rode `python3 build.py --portatil` e `node testes/rodar.js dialogos` no Linux para verificar abrir, salvar como e Ctrl+S.
 
+## Projetos recentes (1.31.1)
+
+- O launcher guarda até 12 itens em `UserConfigDir/RuneEngine/recentes.json`.
+  O editor registra a abertura ou gravação bem-sucedida em `/rune/recentes/registrar`.
+  A rota `/rune/recentes/abrir` libera apenas caminhos registrados que ainda existem.
+- A preferência pra reabrir fica em `LS.get('reabrir-ultimo', false)`.
+  Arquivos abertos pelo sistema têm prioridade sobre essa preferência.
+
+## Backups no launcher (1.31.2)
+
+- O editor envia o projeto com mudanças pendentes a cada dois minutos.
+  O Go guarda até cinco cópias por ID em `UserConfigDir/RuneEngine/backups`.
+- A oferta de recuperação usa a data de modificação do arquivo ou manifesto.
+  Gravar uma mudança só em cenas ou recursos também atualiza o manifesto no disco.
+- Restaurar a cópia mantém o local original quando o projeto em edição tem o
+  mesmo ID e deixa as mudanças pendentes até o usuário salvar.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

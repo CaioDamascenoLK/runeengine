@@ -1297,3 +1297,12 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 
 .rn-links path.traced { stroke: #ffd461 !important; stroke-width: 4; filter: drop-shadow(0 0 3px #ffb43f) }
 .rn-value { display: inline-block; width: 7ch; overflow: hidden; text-overflow: ellipsis; font: 11px monospace; color: #ffd461 }
+
+.st-recente-sec { display: grid; gap: 10px }
+.st-recente-sec label { display: flex; align-items: center; gap: 8px; color: var(--tx2); font-size: 13px; width: fit-content }
+.st-recentes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none }
+.st-recentes li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 6px 12px; border: 1px solid #78708f40; border-radius: 10px; color: var(--tx2); background: #161321bb }
+.st-recente-abrir { display: grid; gap: 2px; padding: 6px; color: var(--tx); background: transparent; text-align: left }
+.st-recente-abrir:hover:not(:disabled) { color: var(--cy2) }
+.st-recente-abrir :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.st-recente-abrir small { color: var(--tx2) }
