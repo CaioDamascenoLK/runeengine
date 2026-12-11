@@ -1,10 +1,14 @@
-RUNE ENGINE 1.32.5
+RUNE ENGINE 1.32.6
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.6
+- O WebGPU recorta instâncias fora da visão da câmera em blocos grandes
+  de malhas opacas, quando a placa oferece desenho indireto.
 
 NOVO NA 1.32.5
 - Exemplo Jardim Noturno, na tela inicial. Passeie em primeira pessoa

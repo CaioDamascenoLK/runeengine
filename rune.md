@@ -409,6 +409,15 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Atualmente o Jardim roda pelo WebGL2. O passe WebGPU de malhas opacas
   usa a reserva para água, clima, partículas e os efeitos do Jardim.
 
+## Recorte de instâncias WebGPU (1.32.6)
+
+- Quando o adaptador informa `indirect-first-instance`, lotes com pelo menos
+  128 instâncias usam um compute shader para testar a esfera de cada malha
+  contra os seis planos do frustum. O shader compacta índices e atualiza os
+  comandos de desenho indireto. Malhas fora da câmera ainda podem fazer sombra.
+- Dispositivos sem desenho indireto continuam no desenho direto. O teste
+  lê o número de instâncias desenhadas e compara a imagem com o passe direto.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
