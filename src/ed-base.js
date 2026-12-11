@@ -527,6 +527,11 @@ function resetUndo () {
 }
 
 function setSaveState (s) {
+  if (ED.P) {
+    const nome = ED.P.name || T('Sem nome')
+    const titulo = HOST.on ? `${ED.dirty ? '● ' : ''}${nome} • Rune Engine` : `${nome} · Rune Engine`
+    if (document.title !== titulo) document.title = titulo
+  }
   const el = $('#saveState')
   if (el) el.textContent = s
 }

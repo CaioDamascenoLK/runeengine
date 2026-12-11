@@ -1,3 +1,7 @@
+1.31.4 | TÍTULO E FECHAMENTO
+A janela indica o projeto atual e as mudanças pendentes.
+O WebView2 oferece Salvar, Não salvar e Cancelar ao fechar.
+
 1.31.3 | RECURSOS DO PROJETO EM PASTA
 O launcher serve os recursos diretamente da pasta autorizada.
 Empacote o jogo normalmente para entregar uma cópia independente.

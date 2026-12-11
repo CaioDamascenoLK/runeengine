@@ -875,7 +875,6 @@ async function openProject (P, o) {
   VIEW.size()
   VIEW.home()
   setSaveState(opt.dirty ? 'Alterado' : opt.handle || opt.disk || opt.pasta ? 'Salvo' : opt.fresh ? 'Novo' : 'Aberto')
-  document.title = `${P.name} · Rune Engine`
   autosave()
   hostRegistrarProjeto()
   if (P.cs16 && P.cs16.pedir && !P.cs16.montado && typeof GOLDSRC !== 'undefined') setTimeout(() => GOLDSRC.pedir(), 350)
@@ -1353,7 +1352,6 @@ function bindApp () {
     if (!ED.P) return
     mark('pname')
     ED.P.name = pn.value
-    document.title = `${ED.P.name} · Rune Engine`
     touch()
   }
   pn.onkeydown = ev => {

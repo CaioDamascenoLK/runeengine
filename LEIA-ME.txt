@@ -1,10 +1,16 @@
-RUNE ENGINE 1.31.3
+RUNE ENGINE 1.31.4
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.31.4
+- A janela mostra o nome do projeto. O ponto ao lado do nome indica
+  mudanças pendentes.
+- No Windows com WebView2, fechar a janela com mudanças abre a escolha
+  entre Salvar, Não salvar e Cancelar.
 
 NOVO NA 1.31.3
 - Pasta do projeto é o formato recomendado para projetos novos no launcher.
