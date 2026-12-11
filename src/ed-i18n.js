@@ -1,4 +1,6 @@
-const EN_TXT = `Vaga-lumes	Fireflies
+const EN_TXT = `Jardim Noturno	Night Garden
+Passeie entre lanternas, pétalas e vaga-lumes. As carpas fogem ao clicar na água.	Walk among lanterns, petals and fireflies. Click the water to startle the carp.
+Vaga-lumes	Fireflies
 Pétalas caindo	Falling petals
 Folhas voando	Flying leaves
 Poeira na luz	Dust in light
