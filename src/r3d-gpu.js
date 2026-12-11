@@ -54,7 +54,8 @@ const RUNE_WEBGPU = {
     const podeRecortar = adapter.features.has('indirect-first-instance')
     const device = await adapter.requestDevice({ requiredFeatures: podeRecortar ? ['indirect-first-instance'] : [] })
     try {
-      const formato = 'rgba8unorm'
+      const formato = 'rgba16float'
+      const formatoSaida = 'rgba8unorm'
       const shader = device.createShaderModule({ code: RUNE_WGSL_OPACO })
       const info = await shader.getCompilationInfo()
       const erros = info.messages.filter(m => m.type === 'error')
@@ -112,7 +113,7 @@ const RUNE_WEBGPU = {
       const recorte = podeRecortar ? await device.createComputePipelineAsync({
         layout: 'auto', compute: { module: device.createShaderModule({ code: RUNE_WGSL_RECORTE }), entryPoint: 'escolher' }
       }) : null
-      return { adapter, device, formato, cena, sombras, textura, terreno, vazioBind, pipelines, profundidade, recorte, prepararMalhas, materiais: new Map() }
+      return { adapter, device, formato, formatoSaida, cena, sombras, textura, terreno, vazioBind, pipelines, profundidade, recorte, prepararMalhas, materiais: new Map() }
     } catch (err) {
       device.destroy()
       throw err
@@ -330,7 +331,7 @@ fn misturarCamadas(uv: vec2f) -> vec3f {
   var c = base * corLuz + glow;
   let hi = max(c - 0.75, vec3f(0));
   let cor = min(c, vec3f(0.75)) + 0.25 * (1 - exp(-hi * 4));
-  let iluminada = select(cor, base + glow, v.material.z > 0.5);
+  let iluminada = select(select(cor, c, cena.corNeblina.w > 0.5), base + glow, v.material.z > 0.5);
   let neblina = 1.0 - exp(-cena.olhoNeblina.w * length(v.mundo - cena.olhoNeblina.xyz));
   return vec4f(mix(iluminada, cena.corNeblina.rgb, neblina), alfa);
 }
@@ -515,7 +516,7 @@ class RuneRendererGPU {
   static compativel (r, o) {
     const ceu = o.clima?.cena.ceu || o.scene.ceu || 'cor'
     if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || o.agua || o.chuva ||
-      o.parts?.length || o.liq?.length || (o.skins && o.skins.size !== 0) || o.scene.visual ||
+      o.parts?.length || o.liq?.length || (o.skins && o.skins.size !== 0) ||
       o.scene.lodAdaptativo || o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
     if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe)) return false
     let solares = 0
@@ -560,6 +561,7 @@ class RuneRendererGPU {
     const brancoView = this.branco.createView()
     this.brancoBind = this.ligarTextura(brancoView, false)
     this.texturaBranca = { view: brancoView, bind: this.brancoBind }
+    this.pos = new RunePostGPU(estado, brancoView)
     this.terrenos = new Map()
     this.filtrarPesos = this.d.createSampler({ minFilter: 'linear', magFilter: 'linear' })
     this.semTerreno = this.d.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM })
@@ -577,7 +579,8 @@ class RuneRendererGPU {
     const linha = Math.ceil(w * 4 / 256) * 256
     this.alvo = {
       w, h, linha,
-      cor: this.d.createTexture({ size: [w, h], format: this.estado.formato, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }),
+      cor: this.d.createTexture({ size: [w, h], format: this.estado.formato, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
+      saida: this.d.createTexture({ size: [w, h], format: this.estado.formatoSaida, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }),
       prof: this.d.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
       leitura: this.d.createBuffer({ size: linha * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
       pixels: new Uint8Array(w * h * 4)
@@ -587,6 +590,7 @@ class RuneRendererGPU {
   soltarAlvo () {
     if (!this.alvo) return
     this.alvo.cor.destroy()
+    this.alvo.saida.destroy()
     this.alvo.prof.destroy()
     this.alvo.leitura.destroy()
     this.alvo = null
@@ -879,7 +883,7 @@ class RuneRendererGPU {
     compute.end()
   }
 
-  luzes (o, C, lotes, ceu) {
+  luzes (o, C, lotes, ceu, hdr) {
     const dados = new Float32Array(RUNE_GPU_CENA_FLOATS)
     dados.set(R3D.M.mul(C.P, C.V))
     dados.set(R3D.hex(o.scene.ambient || '#3a3550'), 32)
@@ -907,6 +911,7 @@ class RuneRendererGPU {
     if (solVp) dados.set(solVp, 16)
     dados.set([...C.eye, Math.max(0, Number(o.scene.fog) || 0)], 172)
     dados.set(o.scene.fogColor ? R3D.hex(o.scene.fogColor) : ceu?.subarray(20, 23) || R3D.hex(o.scene.bg), 176)
+    dados[179] = hdr ? 1 : 0
     if (o.clima?.vento) dados.set(o.clima.vento, 180)
     this.d.queue.writeBuffer(this.cenaBuffer, 0, dados)
     return solVp
@@ -1070,7 +1075,8 @@ class RuneRendererGPU {
     const recorte = !!this.estado.recorte && !o.semFrustum && totalOpacos >= 128 && lotesOpacos.length <= 1024
     this.grupos(lotes, recorte ? totalOpacos : 0, material, o)
     const ceu = this.ceuDados(o, C)
-    const solVp = this.luzes(o, C, lotes, ceu)
+    const perfil = o.post === false ? null : R3D.perfilDe(o.scene)
+    const solVp = this.luzes(o, C, lotes, ceu, !!perfil)
     const volume = this.raiosVolume(o, C, solVp)
     const raios = volume ? null : R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
@@ -1121,7 +1127,8 @@ class RuneRendererGPU {
     opacos.end()
     if (volume) this.raios(cmd, alvo, volume, true)
     else if (raios.n) this.raios(cmd, alvo, raios.dados, false)
-    cmd.copyTextureToBuffer({ texture: alvo.cor }, { buffer: alvo.leitura, bytesPerRow: alvo.linha }, [w, h])
+    this.pos.render(cmd, alvo, perfil, o.time ?? performance.now() / 1000)
+    cmd.copyTextureToBuffer({ texture: alvo.saida }, { buffer: alvo.leitura, bytesPerRow: alvo.linha }, [w, h])
     this.d.queue.submit([cmd.finish()])
     this.pendente = alvo.leitura.mapAsync(GPUMapMode.READ).then(() => {
       if (this.alvo !== alvo) return
@@ -1191,6 +1198,7 @@ class RuneRendererGPU {
     this.cenaBuffer.destroy()
     this.sombra.destroy()
     this.branco.destroy()
+    this.pos.liberar()
     this.semTerreno.destroy()
     for (const g of this.terrenos.values()) this.soltarTerreno(g)
     this.terrenos.clear()
