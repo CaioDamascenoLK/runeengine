@@ -302,6 +302,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Restaurar a cópia mantém o local original quando o projeto em edição tem o
   mesmo ID e deixa as mudanças pendentes até o usuário salvar.
 
+## Recursos de projetos em pasta (1.31.3)
+
+- `PastaHost` usa `/rune/recurso` para binários, com revalidação por ETag. Cenas,
+  módulos e OBJ em texto usam `/rune/ler`. `PastaFS` continua lendo os binários
+  locais como URLs de dados.
+- `projetoPortatil` embute URLs do launcher para salvar um arquivo .rune,
+  exportar ou fazer backup. Não use URLs do launcher em arquivos portáteis.
+- Na gravação diferencial, os recursos já na posição esperada não são copiados.
+  Recursos movidos são lidos antes de qualquer gravação concorrente.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

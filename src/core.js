@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.31.2'
+  const VERSION = '1.31.3'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -4089,7 +4089,16 @@ function aoClicar (e) {
           }
           this.font[a.id] = fam
         } else if (a.type === 'audio') this.audio[a.id] = a.src
-        else if (a.type === 'model' && a.fmt === 'glb') this.model[a.id] = R3D.parseGLB(dataBytes64(a.src), a.ajuste || null)
+        else if (a.type === 'model' && a.fmt === 'glb') {
+          let dados
+          if (a.src.startsWith('data:')) dados = dataBytes64(a.src)
+          else {
+            const r = await fetch(a.src)
+            if (!r.ok) throw new Error(r.statusText)
+            dados = new Uint8Array(await r.arrayBuffer())
+          }
+          this.model[a.id] = R3D.parseGLB(dados, a.ajuste || null)
+        }
         else if (a.type === 'model') this.model[a.id] = R3D.parseOBJ(a.src, a.ajuste ? Object.assign({ real: true }, a.ajuste) : null)
       } catch (err) {
         console.warn('Rune: não deu pra carregar', a.name, err)

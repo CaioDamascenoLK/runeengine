@@ -6,7 +6,17 @@ function pastaMime (nome) {
   const ext = String(nome).split('.').pop().toLowerCase()
   return PASTA_MIME[ext] || 'application/octet-stream'
 }
+function pastaRecurso (url) {
+  if (typeof url !== 'string' || !url.startsWith('/rune/recurso?')) return null
+  const q = new URLSearchParams(url.slice('/rune/recurso?'.length))
+  return HOST.on && q.get('t') === HOST.token ? q.get('caminho') : null
+}
 function pastaExt (url, padrao) {
+  const recurso = pastaRecurso(url)
+  if (recurso) {
+    const ext = recurso.split(/[\\/]/).pop().split('.')
+    return ext.length > 1 ? ext.pop().toLowerCase() : padrao
+  }
   const m = /^data:([^;,]+)/.exec(url || '')
   const mime = m ? m[1].toLowerCase() : ''
   return Object.keys(PASTA_MIME).find(k => PASTA_MIME[k] === mime) || PASTA_MIME_EXTRA[mime] || padrao
@@ -18,7 +28,12 @@ function pastaNome (s) {
   return n.slice(0, 80)
 }
 async function pastaBlob (cont) {
-  if (typeof cont === 'string' && cont.startsWith('data:')) return (await fetch(cont)).blob()
+  if (cont instanceof Blob) return cont
+  if (typeof cont === 'string' && (cont.startsWith('data:') || pastaRecurso(cont))) {
+    const r = await fetch(cont)
+    if (!r.ok) throw new Error((await r.text()).trim())
+    return r.blob()
+  }
   return new Blob([cont], { type: 'text/plain;charset=utf-8' })
 }
 
@@ -79,13 +94,21 @@ class PastaHost {
     this.ultimo = new Map()
   }
   abs (cam) {
-    return cam === this.manifesto ? this.caminho : this.raiz + this.sep + cam.split('/').join(this.sep)
+    if (cam === this.manifesto) return this.caminho
+    const partes = cam.split('/')
+    if (!['recursos', 'cenas', 'codigo'].includes(partes[0]) || partes.some(p => !p || p === '.' || p === '..' || /[\\:\u0000]/.test(p))) {
+      throw new Error(T('Caminho inválido na pasta do projeto'))
+    }
+    return this.raiz + this.sep + partes.join(this.sep)
+  }
+  url (cam) {
+    return '/rune/recurso?' + new URLSearchParams({ caminho: this.abs(cam), t: HOST.token })
   }
   async ler (cam, modo) {
-    const r = await hostFetch('/rune/ler?caminho=' + encodeURIComponent(this.abs(cam)))
+    const u = modo === 'texto' ? '/rune/ler?caminho=' + encodeURIComponent(this.abs(cam)) : this.url(cam)
+    const r = await hostFetch(u, { method: modo === 'texto' ? 'GET' : 'HEAD' })
     if (!r.ok) throw new Error(await r.text())
-    if (modo === 'texto') return r.text()
-    return readURL(new Blob([await r.blob()], { type: pastaMime(cam) }))
+    return modo === 'texto' ? r.text() : u
   }
   async gravar (cam, cont) {
     await hostGravar(this.abs(cam), await pastaBlob(cont))
@@ -121,7 +144,7 @@ const PASTA = {
       if (modo) r[modo] = true
       return r
     }
-    const dados = v => typeof v === 'string' && v.startsWith('data:')
+    const dados = v => typeof v === 'string' && (v.startsWith('data:') || pastaRecurso(v))
     const man = { format: this.FORMATO, formatoPasta: 1 }
     for (const k of Object.keys(P)) if (!['format', 'assets', 'scenes', 'modules'].includes(k) && k[0] !== '_') man[k] = P[k]
     man.assets = P.assets.map(a => {
@@ -190,13 +213,31 @@ const PASTA = {
   async salvar (bk, P, grande) {
     const { man, arqs } = this.montar(P)
     const mtxt = JSON.stringify(man, strip, 2) + '\n'
-    const muda = Array.from(arqs).filter(([p, c]) => bk.ultimo.get(p) !== c)
+    const muda = Array.from(arqs).filter(([p, c]) => bk.ultimo.get(p) !== c && !(bk.tipo === 'host' && pastaRecurso(c) === bk.abs(p)))
     const b = grande && muda.length > 24 ? grande() : null
     try {
-      return await this.gravarTudo(bk, man, arqs, mtxt, muda, b ? k => b.set(k) : null)
+      const fontes = await Promise.all(muda.map(async ([p, c]) => [p, pastaRecurso(c) ? await pastaBlob(c) : c]))
+      const r = await this.gravarTudo(bk, man, arqs, mtxt, fontes, b ? k => b.set(k) : null)
+      if (bk.tipo === 'host') this.reapontar(bk, P, man)
+      return r
     } finally {
       if (b) b.close()
     }
+  },
+  reapontar (bk, P, man) {
+    const trocar = (velho, ref) => {
+      if (!pastaRecurso(velho) || !ref || !ref.$arquivo) return velho
+      const u = bk.url(ref.$arquivo)
+      bk.ultimo.set(ref.$arquivo, u)
+      return u
+    }
+    P.assets.forEach((a, i) => {
+      const m = man.assets[i]
+      if (a.frames && m.frames) a.frames = a.frames.map((f, j) => trocar(f, m.frames[j]))
+      if (a.pixel && m.pixel) a.pixel.img = trocar(a.pixel.img, m.pixel.img)
+      a.src = trocar(a.src, m.src)
+      if (P === ED.P && a.type === 'audio') ED.A.audio[a.id] = a.src
+    })
   },
   async gravarTudo (bk, man, arqs, mtxt, muda, prog) {
     let feitos = 0
