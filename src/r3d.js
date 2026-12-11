@@ -3408,7 +3408,7 @@ void main() {
     filme: { nome: 'Filme antigo', tonemap: 'filmico', exposicao: 0.1, bloom: 0.5, limite: 0.85, contraste: 0.18, saturacao: -0.35, temperatura: 0.3, vinheta: 0.55, aberracao: 0.15, grao: 0.45, corSombras: '#4a3a2a', corLuzes: '#ffe8c0', divisao: 0.6 }
   }
   const TONS = { rune: 0, aces: 1, agx: 2, filmico: 3, nenhum: 4 }
-  const R3D_OPC = { webgl1: false }
+  const R3D_OPC = { webgl1: false, backend: 'auto' }
   function perfilDe (sc) {
     const v = sc && sc.visual
     if (!v || !v.perfil || !PERFIS[v.perfil]) return null
@@ -3540,6 +3540,8 @@ void main() {
     liberar () {
       this.perfilAtivo?.liberar()
       this.perfilAtivo = null
+      this.gpu?.liberar()
+      this.gpu = null
       const ext = this.gl ? this.gl.getExtension('WEBGL_lose_context') : null
       if (ext) ext.loseContext()
       this.ok = false
@@ -3553,7 +3555,8 @@ void main() {
       this.gl = (!so1 && canvas.getContext('webgl2', o)) || canvas.getContext('webgl', o) || canvas.getContext('experimental-webgl', o)
       this.ok = !!this.gl
       this.v2 = this.ok && typeof WebGL2RenderingContext !== 'undefined' && this.gl instanceof WebGL2RenderingContext
-      this.backend = this.v2 ? 'webgl2' : this.ok ? 'webgl1' : 'nenhum'
+      this.backendGL = this.v2 ? 'webgl2' : this.ok ? 'webgl1' : 'nenhum'
+      this.backend = this.backendGL
       this.geos = {}
       this.texs = {}
       if (!this.ok) return
@@ -4667,8 +4670,35 @@ void main() {
       }
       return { P, V, eye, fw: [-V[2], -V[6], -V[10]] }
     }
+    renderGPU (o) {
+      if (R3D_OPC.backend === 'webgl2' || this.gpuFalhou || !RuneRendererGPU.compativel(this, o)) return false
+      SOL_OV = null
+      const estado = RUNE_WEBGPU.estado
+      if (!estado) {
+        RUNE_WEBGPU.iniciar()
+        if (this.gpu) {
+          this.gpu.liberar()
+          this.gpu = null
+        }
+        return false
+      }
+      try {
+        if (!this.gpu) this.gpu = new RuneRendererGPU(this, estado)
+        if (!this.gpu.render(o)) return false
+        this.backend = 'webgpu'
+        return true
+      } catch (err) {
+        this.gpuFalhou = true
+        this.gpu?.liberar()
+        this.gpu = null
+        console.warn('Rune WebGPU:', err, err.stack)
+        return false
+      }
+    }
     render (o) {
       if (!this.ok) return
+      this.backend = this.backendGL
+      if (!this.perfilAtivo && this.renderGPU(o)) return
       const p = this.perfilAtivo
       if (!p) return this.renderCena(o)
       p.inicio()
@@ -6211,5 +6241,5 @@ void main() {
       return [(c[0] / c[3] * 0.5 + 0.5) * w, (1 - (c[1] / c[3] * 0.5 + 0.5)) * h]
     }
   }
-  return { PERFIS, perfilDe, metricasQuadros, opc: R3D_OPC, M, GEO, SK, GL, SKY, parseGLB, matNames, estica, parseOBJ, Renderer, hex, R3F, polyNormal, primGeo, sharpEdges, bevelGeo, cleanGeo, polyGeo }
+  return { PERFIS, perfilDe, metricasQuadros, opc: R3D_OPC, M, GEO, SK, GL, SKY, parseGLB, matNames, estica, parseOBJ, Renderer, hex, lightDir, fazSombra, R3F, polyNormal, primGeo, sharpEdges, bevelGeo, cleanGeo, polyGeo }
 })()

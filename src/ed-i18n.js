@@ -1,4 +1,9 @@
-const EN_TXT = `Rune {versao} disponível	Rune {versao} available
+const EN_TXT = `Malhas opacas	Opaque meshes
+Indisponível	Unavailable
+Renderizador 3D…	3D renderer…
+WebGPU é experimental. Cenas com recursos avançados continuam usando WebGL2.	WebGPU is experimental. Scenes with advanced features still use WebGL2.
+WebGPU indisponível. A Rune vai usar WebGL2.	WebGPU unavailable. Rune will use WebGL2.
+Rune {versao} disponível	Rune {versao} available
 Ver novidades	What's new
 Atualizar a Rune?	Update Rune?
 A Rune vai baixar a nova versão e reiniciar.	Rune will download the new version and restart.

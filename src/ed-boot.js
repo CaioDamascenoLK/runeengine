@@ -14,6 +14,7 @@ async function boot () {
     if (t && t.closest && t.closest('input, textarea, [contenteditable]')) return
     ev.preventDefault()
   })
+  R.R3D.opc.backend = LS.get('renderizador-3d', 'auto')
   splitters()
   VIEW.init()
   GRAPH.init()
