@@ -464,6 +464,18 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   Os recursos especiais de água, reflexo, terreno e materiais de modelos
   também usam WebGL2 nesta versão.
 
+## Neblina e feixes volumétricos no WebGPU (1.32.11)
+
+- O shader de malhas calcula neblina exponencial no espaço do mundo.
+  Quando há neblina e luzes com raios, um passe soma o espalhamento de
+  luz em 20 pontos entre a câmera e a superfície, até 45 m.
+- O passe aceita até quatro fontes. Luzes locais têm atenuação por
+  distância e por abertura do cone. A luz solar consulta o mapa de
+  sombras. Para luzes locais, a profundidade da câmera limita a distância
+  de integração. O WebGPU ainda não tem mapas de sombra de luzes locais.
+- Cenas compatíveis com WebGPU sem neblina usam o passe radial. As
+  cenas com recursos que exigem WebGL2 também usam raios radiais.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

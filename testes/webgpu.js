@@ -117,7 +117,7 @@ async function rodar () {
       const suave = await comparar()
       quad.c.mesh.texAlfa = 'somar'
       const aditiva = await comparar()
-      r.render({ ...o, scene: { ...o.scene, fog: { density: 0.1 } } })
+      r.render({ ...o, scene: { ...o.scene, visual: {} } })
       const fallback = r.backend
       await r.gpu?.pendente
       r.liberar()

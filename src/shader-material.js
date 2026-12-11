@@ -61,5 +61,5 @@ function shaderWGSL (fonte, lista) {
   }
   return fonte.replace('@fragment fn corFinal', defs.join('\n') + '\n@fragment fn corFinal')
     .replace('  let hi = max(c - 0.75', '  ' + chama.join(' else ') + '\n  let hi = max(c - 0.75')
-    .replace('v.material.z > 0.5), alfa);', 'v.material.z > 0.5 && v.cor.w < 0.5), alfa);')
+    .replace('base + glow, v.material.z > 0.5);', 'base + glow, v.material.z > 0.5 && v.cor.w < 0.5);')
 }
