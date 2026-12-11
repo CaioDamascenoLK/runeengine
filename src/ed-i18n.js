@@ -1,4 +1,12 @@
-const EN_TXT = `Corpo rígido 3D	3D rigid body
+const EN_TXT = `Preset do shader	Shader preset
+Folhagem com vento	Wind-blown foliage
+Água estilizada	Stylized water
+Holograma	Hologram
+Céu com nuvens em movimento	Sky with moving clouds
+Chão molhado	Wet ground
+Renderizador indisponível para validar.	Renderer unavailable for validation.
+Shader válido.	Valid shader.
+Corpo rígido 3D	3D rigid body
 Fixo	Fixed
 Colisor	Collider
 Cápsula	Capsule

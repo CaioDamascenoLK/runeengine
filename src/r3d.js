@@ -3653,7 +3653,8 @@ void main() {
         if (this.prog) break
         const fs = fsCubos(nc, this.cs, t4)
         try {
-          this.prog = this.program(VS, this.der ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1\n' + fs : fs)
+          this.fsMaterial = this.der ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1\n' + fs : fs
+          this.prog = this.program(VS, this.fsMaterial)
           this.nc = nc
           this.ter4 = t4
           this.tu2 = 5 + nc
@@ -3706,6 +3707,8 @@ void main() {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.gquad)
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW)
       }
+      this.baseMaterial = { prog: this.prog, loc: this.loc, inst: this.inst?.locs }
+      this.materiais = new Map()
       this.white = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, this.white)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]))
@@ -4842,7 +4845,67 @@ void main() {
         p.fim()
       }
     }
+    compilarMaterial (lista) {
+      return this.program(VS, shaderGLSL(this.fsMaterial, lista))
+    }
+    validarMaterial (codigo) {
+      if (!codigo) return ''
+      if (codigo.length > 8192) return 'O trecho precisa ter até 8192 caracteres.'
+      try {
+        const p = this.compilarMaterial(new Map([[codigo, 1]]))
+        this.gl.deleteProgram(p)
+        return ''
+      } catch (err) {
+        return err.message || 'Erro GLSL'
+      }
+    }
+    programasMaterial (o) {
+      const lista = shaderLista(o, 'glsl')
+      if (!lista.size) return null
+      const chave = JSON.stringify(Array.from(lista.keys()))
+      if (this.materiais.has(chave)) return this.materiais.get(chave)
+      const boas = new Map()
+      for (const codigo of lista.keys()) {
+        if (!this.validarMaterial(codigo)) boas.set(codigo, boas.size + 1)
+      }
+      let dados = null
+      if (boas.size) {
+        try {
+          const prog = this.compilarMaterial(boas)
+          const gl = this.gl
+          const nomes = Object.keys(this.baseMaterial.loc).concat('uShaderMaterial', 'uShaderTempo')
+          const loc = Object.fromEntries(nomes.map(n => [n, n[0] === 'a' ? gl.getAttribLocation(prog, n) : gl.getUniformLocation(prog, n)]))
+          const inst = ['aI0', 'aI1', 'aI2', 'aI3', 'aIC'].map(n => loc[n])
+          dados = { prog, loc, lista: boas, inst }
+        } catch (err) {
+          console.warn('Rune Shader: ' + err.message)
+        }
+      }
+      this.materiais.set(chave, dados)
+      if (this.materiais.size > 8) {
+        const [id, antigo] = this.materiais.entries().next().value
+        if (antigo) this.gl.deleteProgram(antigo.prog)
+        this.materiais.delete(id)
+      }
+      return dados
+    }
     renderCena (o) {
+      const mat = this.programasMaterial(o)
+      if (!mat) return this.renderCenaBase(o)
+      this.prog = mat.prog
+      this.loc = mat.loc
+      this.shaderMateriais = mat.lista
+      if (this.inst) this.inst.locs = mat.inst
+      try {
+        return this.renderCenaBase(o)
+      } finally {
+        this.prog = this.baseMaterial.prog
+        this.loc = this.baseMaterial.loc
+        this.shaderMateriais = null
+        if (this.inst) this.inst.locs = this.baseMaterial.inst
+      }
+    }
+    renderCenaBase (o) {
       if (o.clima && !o.transparent) {
         const cl = o.clima
         const cena = Object.assign({}, o.scene, cl.cena)
@@ -5747,7 +5810,7 @@ void main() {
       }
       const usaTex = m.tex && o.assets && o.assets.img[m.tex]
       const sc = usaTex ? [e.sx, e.sy, e.sz].map(v => Math.round(Math.abs(v === undefined ? 1 : v) * 1000)).join(',') : ''
-      return [m.shape, usaTex ? m.tex : '', m.texModo || '', m.texTam || '', m.tile || '', m.texGiro ? 1 : 0, m.texAlfa || '', m.relevo || 0, m.estilo || (m.toon === false ? 's' : 'c'), m.metal || 0, m.rugoso === undefined ? '' : m.rugoso, m.glow || 0, m.molha === false ? 0 : 1, m.balanco || 0, m.ventoTerreno ? 1 : 0, m.ondulaPeixe ? 1 : 0, m.semLuz ? 1 : 0, (m.outline || 0) > 0 ? 1 : 0, m.brilhoNoite ? 1 : 0, m.plano ? 1 : 0, m.quadro || 0, m.nitido ? 1 : 0, m.texAlfa === 'luz' ? m.luzCor || '' : '', sc].join('|')
+      return [m.shape, usaTex ? m.tex : '', m.texModo || '', m.texTam || '', m.tile || '', m.texGiro ? 1 : 0, m.texAlfa || '', m.relevo || 0, m.estilo || (m.toon === false ? 's' : 'c'), m.metal || 0, m.rugoso === undefined ? '' : m.rugoso, m.glow || 0, m.molha === false ? 0 : 1, m.balanco || 0, m.ventoTerreno ? 1 : 0, this.shaderMateriais?.get(shaderFonte(e.c.shader, 'glsl')) || 0, m.ondulaPeixe ? 1 : 0, m.semLuz ? 1 : 0, (m.outline || 0) > 0 ? 1 : 0, m.brilhoNoite ? 1 : 0, m.plano ? 1 : 0, m.quadro || 0, m.nitido ? 1 : 0, m.texAlfa === 'luz' ? m.luzCor || '' : '', sc].join('|')
     }
     dadosInst (arr) {
       const I = this.inst
@@ -6084,6 +6147,8 @@ void main() {
       const gl = this.gl
       const L = this.loc
       const G = this.geoVisivel(m, o, e, selected)
+      if (L.uShaderMaterial) gl.uniform1i(L.uShaderMaterial, this.shaderMateriais?.get(shaderFonte(e.c.shader, 'glsl')) || 0)
+      if (L.uShaderTempo) gl.uniform1f(L.uShaderTempo, this.tAgua || 0)
       const bind = (loc, b, n) => {
         if (loc < 0) return
         gl.bindBuffer(gl.ARRAY_BUFFER, b)
@@ -6184,7 +6249,7 @@ void main() {
       gl.uniform4f(L.uPBR, est === 'realista' && !selected ? 1 : 0, Math.max(0, Math.min(1, Number(m.metal) || 0)), m.rugoso === undefined || m.rugoso === '' ? 0.5 : Math.max(0, Math.min(1, Number(m.rugoso))), 0)
       gl.uniform1f(L.uGlow, (m.glow || 0) * (m.brilhoNoite ? (o.noite === undefined ? 1 : o.noite) : 1))
       if (L.uMolhaObj) gl.uniform1f(L.uMolhaObj, m.molha === false || (Number(m.glow) || 0) > 0.6 || m.naCamera ? 0 : 1)
-      if (L.uBal) gl.uniform4f(L.uBal, Number(m.balanco) || 0, this.tAgua || 0, -0.5, m.ventoTerreno ? -1 : 1)
+      if (L.uBal) gl.uniform4f(L.uBal, Number(m.balanco) || (e.c.shader?.on !== false ? SHADER_PRESETS[e.c.shader?.preset]?.[4] : 0) || 0, this.tAgua || 0, -0.5, m.ventoTerreno ? -1 : 1)
       if (L.uPeixe) gl.uniform2f(L.uPeixe, m.ondulaPeixe ? 0.55 : 0, this.tAgua || 0)
       gl.uniform1f(L.uSemLuz, m.semLuz ? 1 : 0)
       gl.uniform1f(L.uAlpha, m.alpha === undefined ? 1 : m.alpha)

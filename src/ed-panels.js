@@ -1634,6 +1634,7 @@ const INSP = {
       }
       if ((comp === 'light' && key === 'tipo') || (comp === 'body' && key === 'kind') || (comp === 'particles' && key === 'preset') || (comp === 'mole' && key === 'tipo') || (comp === 'mesh' && key === 'texModo')) refresh('insp')
       if (comp === 'mesh' && key === 'shape') refresh('insp', 'hier')
+      if (comp === 'shader' && key === 'preset') refresh('insp')
     }))
     if (type === 'text') {
       const ta = h('textarea', { class: 'ta', 'data-k': 'text', rows: 2, spellcheck: 'false', value: obj[key] })
@@ -1680,6 +1681,43 @@ const INSP = {
     if (type === 'entity') {
       const opts = [['', '— ninguém —']].concat(scene().ents.filter(x => x !== e).map(x => [x.name, x.name]))
       return this.row(label, this.select(obj, key, opts, redraw))
+    }
+    if (type === 'shadercode') {
+      const pre = h('pre', { 'aria-hidden': 'true' })
+      const ta = h('textarea', { rows: 6, maxlength: 8192, spellcheck: 'false', 'aria-label': label, value: obj[key] || '' })
+      const estado = h('div', { class: 'hint', 'aria-live': 'polite' })
+      let timer = 0
+      let versao = 0
+      const validar = async () => {
+        const v = ++versao
+        const fonte = shaderFonte(obj, key)
+        if (!fonte) {
+          estado.textContent = ''
+          return
+        }
+        const erro = key === 'wgsl' ? await RUNE_WEBGPU.validarMaterial(fonte) : VIEW.r3?.validarMaterial(fonte)
+        if (v !== versao || !estado.isConnected) return
+        estado.textContent = erro == null ? T('Renderizador indisponível para validar.') : erro || T('Shader válido.')
+      }
+      const pintar = () => {
+        pre.innerHTML = hlJS(ta.value || shaderFonte(obj, key), SHADER_PALAVRAS)
+        pre.classList.toggle('preset', !ta.value)
+        pre.scrollTop = ta.scrollTop
+        pre.scrollLeft = ta.scrollLeft
+      }
+      ta.addEventListener('scroll', pintar)
+      ta.addEventListener('input', () => {
+        mark('shader:' + e.id + ':' + key)
+        obj[key] = ta.value
+        touch()
+        pintar()
+        versao++
+        clearTimeout(timer)
+        timer = setTimeout(validar, 280)
+      })
+      pintar()
+      timer = setTimeout(validar, 280)
+      return h('div', { class: 'f wide' }, h('label', null, label), h('div', { class: 'shader-fonte' }, pre, ta), estado)
     }
     if (type === 'code') {
       const n = String(obj[key] || '').split('\n').length
