@@ -154,7 +154,7 @@ class RuneRendererGPU {
       const m = e.c.mesh
       if (m && ((m.alpha !== undefined && m.alpha < 1) || m.tex || m.texViva || m.reflexo || m.aguaSuperficie ||
         m.naCamera || m.arred || m.shape === 'terreno' || m.shape === 'model' || m.estilo === 'realista' ||
-        m.outline || m.balanco)) return false
+        m.outline || m.balanco || m.ondulaPeixe)) return false
       const l = e.c.light
       if (!l) continue
       if (l.tipo === 'cone' || l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false

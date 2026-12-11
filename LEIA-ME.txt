@@ -1,10 +1,17 @@
-RUNE ENGINE 1.32.0
+RUNE ENGINE 1.32.1
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.1
+- O cardume mantém os peixes abaixo da superfície, contorna obstáculos e
+  se espalha quando o jogador chega perto ou clica na água.
+- Ative Seguir comida no componente Cardume e chame
+  rune.alimentarCardume("Carpas", x, y, z, segundos) no jogo para jogar ração.
+- O peixe pronto ondula a cauda ao nadar.
 
 NOVO NA 1.32.0
 - Primeira etapa do renderizador WebGPU para malhas opacas, luz direcional
