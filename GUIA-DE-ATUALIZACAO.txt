@@ -1,3 +1,7 @@
+1.31.2 | BACKUP EM DISCO
+O launcher mantém até cinco versões automáticas de cada projeto.
+A versão recuperada só substitui o projeto no disco após Salvar.
+
 1.31.1 | PROJETOS RECENTES
 A tela inicial do launcher lista os últimos projetos abertos ou salvos.
 A opção de voltar ao último projeto fica na tela inicial.

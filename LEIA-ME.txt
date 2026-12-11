@@ -1,10 +1,16 @@
-RUNE ENGINE 1.31.1
+RUNE ENGINE 1.31.2
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.31.2
+- O launcher guarda os cinco backups mais recentes de cada projeto.
+- Ao abrir um projeto, a Rune oferece a recuperação se houver um backup
+  mais novo que a versão no disco. Abra Backups automáticos no menu
+  Arquivo para escolher uma cópia anterior.
 
 NOVO NA 1.31.1
 - A tela inicial mostra até 12 projetos recentes. Clique no nome para

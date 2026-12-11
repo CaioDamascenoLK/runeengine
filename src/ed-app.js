@@ -504,6 +504,7 @@ function topMenu (name, btn) {
       { label: 'Importar projeto HTML…', sub: 'Traz um jogo ou app feito em HTML, CSS e JS', icon: 'import', act: () => IMPORT.start() },
       '-',
       { label: 'Salvar', icon: 'save', kbd: 'Ctrl+S', act: () => saveProject(false) },
+      HOST.on ? { label: 'Backups automáticos…', icon: 'save', act: () => backupsDialog() } : null,
       { label: 'Salvar como…', icon: 'save', kbd: 'Ctrl+Shift+S', act: () => saveProject(true) },
       '-',
       { head: 'Exemplos' }
@@ -873,7 +874,7 @@ async function openProject (P, o) {
   refresh('all')
   VIEW.size()
   VIEW.home()
-  setSaveState(opt.handle || opt.disk || opt.pasta ? 'Salvo' : opt.fresh ? 'Novo' : 'Aberto')
+  setSaveState(opt.dirty ? 'Alterado' : opt.handle || opt.disk || opt.pasta ? 'Salvo' : opt.fresh ? 'Novo' : 'Aberto')
   document.title = `${P.name} · Rune Engine`
   autosave()
   hostRegistrarProjeto()
