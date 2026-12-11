@@ -531,6 +531,17 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - `testes/jardim.js` valida os dois backends, a ração e a fuga e o retorno
   das carpas. Também mede o tempo de quadro e compara amostras RGB da cena.
 
+## Nível de detalhe em WebGPU (1.32.17)
+
+- O compute shader do frustum também escolhe as malhas de esfera de
+  2.688, 672 ou 240 vértices, com limites de 24 e 9 pixels. Cada nível
+  escreve seu lote de desenho indireto.
+- O nível de detalhe usa a câmera principal. Sombras e reflexos mantêm
+  a malha de maior detalhe. Somente a câmera principal usa a lista de
+  instâncias visíveis quando há um lago.
+- Com LOD adaptativo ativo, adaptadores sem `indirect-first-instance`
+  usam o caminho de reserva com os níveis do WebGL2.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

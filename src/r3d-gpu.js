@@ -154,24 +154,36 @@ struct Desenho {
 }
 struct Volume {
   planos: array<vec4f, 6>,
+  olhoEscala: vec4f,
+  frente: vec4f,
 }
 @group(0) @binding(0) var<storage, read> objetos: array<Instancia>;
 @group(0) @binding(1) var<storage, read_write> indices: array<u32>;
 @group(0) @binding(2) var<storage, read_write> comandos: array<Desenho>;
-@group(0) @binding(3) var<storage, read> tamanhos: array<u32>;
+@group(0) @binding(3) var<storage, read> faixas: array<vec4u>;
 @group(0) @binding(4) var<uniform> volume: Volume;
 @compute @workgroup_size(64)
 fn escolher(@builtin(global_invocation_id) id: vec3u) {
-  let lote = id.y;
-  if (id.x >= tamanhos[lote]) { return; }
-  let origem = comandos[lote].instanciaInicial + id.x;
-  let esfera = objetos[origem].esfera;
+  let faixa = faixas[id.y];
+  if (id.x >= faixa.y) { return; }
+  let origem = faixa.x + id.x;
+  let obj = objetos[origem];
+  let esfera = obj.esfera;
   for (var p = 0u; p < 6u; p++) {
     let plano = volume.planos[p];
     if (dot(plano.xyz, esfera.xyz) + plano.w < -esfera.w) { return; }
   }
-  let destino = atomicAdd(&comandos[lote].visiveis, 1u);
-  indices[comandos[lote].instanciaInicial + destino] = origem;
+  var nivel = 0u;
+  if (faixa.w > 1u) {
+    let m = obj.modelo;
+    let raio = max(max(length(m[0].xyz), length(m[1].xyz)), length(m[2].xyz)) * 0.5;
+    let z = dot(esfera.xyz - volume.olhoEscala.xyz, volume.frente.xyz);
+    let px = volume.olhoEscala.w * raio / max(0.01, z - raio);
+    nivel = select(select(0u, 1u, px < 24.0), 2u, px < 9.0);
+  }
+  let comando = faixa.z + nivel;
+  let destino = atomicAdd(&comandos[comando].visiveis, 1u);
+  indices[comandos[comando].instanciaInicial + destino] = origem;
 }
 `
 
@@ -270,7 +282,7 @@ fn mover(e: Instancia, p: vec3f, uv: vec2f) -> vec4f {
   return mundo + vec4f(x, 0, z, 0);
 }
 @vertex fn malha(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) face: vec3f, @builtin(instance_index) i: u32) -> Fragmento {
-  let e = objetos[indices[i]];
+  let e = objetos[select(indices[i], i, cena.reflexo.x < 1e19)];
   let w = mover(e, p, uv);
   return Fragmento(recorte(cena.vp * w), w.xyz, e.normal * n, e.cor, e.material, mapear(e, p, w.xyz, face, uv), e.superficie.xy);
 }
@@ -560,7 +572,7 @@ class RuneRendererGPU {
     if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || chovendo ||
       (o.agua && altura < (Number(o.agua.nivel) || 0)) ||
       (o.parts?.length && typeof o.look !== 'function') || o.liq?.length || (o.skins && o.skins.size !== 0) ||
-      o.scene.lodAdaptativo || o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
+      o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
     if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe)) return false
     let solares = 0
     let lagos = 0
@@ -837,7 +849,8 @@ class RuneRendererGPU {
     const opacos = Array.from(porGeo, ([g, materiais]) => Array.from(materiais, ([textura, [sombra, semSombra, terrenoBind]]) => {
       const ents = sombra.concat(semSombra)
       const shape = ents[0][1].shape
-      return { g, textura, terrenoBind, sombra: sombra.length, ents, dupla: shape === 'plane' || shape === 'editavel', contorno: ents.some(([, m]) => m.outline > 0) }
+      const lod = o.scene.lodAdaptativo === true && shape === 'sphere' && ents.every(([, m]) => !m.geo && !m.arred && !m.gizmo)
+      return { g, textura, terrenoBind, sombra: sombra.length, ents, lod, dupla: shape === 'plane' || shape === 'editavel', contorno: ents.some(([, m]) => m.outline > 0) }
     })).flat()
     transparentes.sort((a, b) => b.dist - a.dist)
     return { opacos, transparentes }
@@ -854,7 +867,7 @@ class RuneRendererGPU {
       const cap = Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, total))))
       this.instancias = new Float32Array(cap * stride)
       this.indices = Uint32Array.from({ length: cap }, (_, i) => i)
-      this.indiceBuffer = this.d.createBuffer({ size: cap * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      this.indiceBuffer = this.d.createBuffer({ size: cap * 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
       this.instBuffer = this.d.createBuffer({ size: this.instancias.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
       this.grupo = this.d.createBindGroup({
         layout: this.estado.cena,
@@ -899,32 +912,45 @@ class RuneRendererGPU {
     if (total > inicioDireto) this.d.queue.writeBuffer(this.indiceBuffer, inicioDireto * 4, this.indices.subarray(inicioDireto, total))
   }
 
-  recortar (cmd, lotes, C) {
+  recortar (cmd, lotes, C, total) {
     const n = lotes.length
     if (this.capLotes === undefined || this.capLotes < n) {
       if (this.comandos) this.comandos.destroy()
-      if (this.tamanhos) this.tamanhos.destroy()
+      if (this.faixas) this.faixas.destroy()
       this.capLotes = Math.max(16, 2 ** Math.ceil(Math.log2(n)))
-      this.comandos = this.d.createBuffer({ size: this.capLotes * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC })
-      this.tamanhos = this.d.createBuffer({ size: this.capLotes * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      this.comandos = this.d.createBuffer({ size: this.capLotes * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC })
+      this.faixas = this.d.createBuffer({ size: this.capLotes * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
       this.recorteBind = null
     }
-    if (!this.planos) this.planos = this.d.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    if (!this.planos) this.planos = this.d.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     if (!this.recorteBind) this.recorteBind = this.d.createBindGroup({
       layout: this.estado.recorte.getBindGroupLayout(0),
-      entries: [this.instBuffer, this.indiceBuffer, this.comandos, this.tamanhos, this.planos].map((buffer, binding) => ({ binding, resource: { buffer } }))
+      entries: [this.instBuffer, this.indiceBuffer, this.comandos, this.faixas, this.planos].map((buffer, binding) => ({ binding, resource: { buffer } }))
     })
-    const desenhos = new Uint32Array(n * 4)
-    const tam = new Uint32Array(n)
+    const desenhos = []
+    const faixas = new Uint32Array(n * 4)
     let maiores = 0
+    let livre = total
     lotes.forEach((l, i) => {
-      desenhos.set([l.g.count, 0, 0, l.inicio], i * 4)
-      tam[i] = l.ents.length
-      maiores = Math.max(maiores, tam[i])
+      const tam = l.ents.length
+      l.ordem = desenhos.length / 4
+      desenhos.push(l.g.count, 0, 0, l.inicio)
+      if (l.lod) {
+        if (!this.lodEsferas) this.lodEsferas = [R3D.GEO.sphere(14, 8), R3D.GEO.sphere(8, 5)]
+        l.niveis = this.lodEsferas.map(g => this.geometria(g, l.ents[0][1].suave))
+        for (const g of l.niveis) {
+          desenhos.push(g.count, 0, 0, livre)
+          livre += tam
+        }
+      }
+      faixas.set([l.inicio, tam, l.ordem, l.lod ? 3 : 1], i * 4)
+      maiores = Math.max(maiores, tam)
     })
-    const planos = new Float32Array(this.r.planos(R3D.M.mul(C.P, C.V)).flat())
-    this.d.queue.writeBuffer(this.comandos, 0, desenhos)
-    this.d.queue.writeBuffer(this.tamanhos, 0, tam)
+    const planos = new Float32Array(32)
+    planos.set(this.r.planos(R3D.M.mul(C.P, C.V)).flat())
+    planos.set([...C.eye, C.P[5] * this.alvo.h, ...C.fw, 0], 24)
+    this.d.queue.writeBuffer(this.comandos, 0, new Uint32Array(desenhos))
+    this.d.queue.writeBuffer(this.faixas, 0, faixas)
     this.d.queue.writeBuffer(this.planos, 0, planos)
     const compute = cmd.beginComputePass()
     compute.setPipeline(this.estado.recorte)
@@ -1000,6 +1026,7 @@ class RuneRendererGPU {
     const w = r.cv.width
     const h = r.cv.height
     if (!w || !h || w > this.d.limits.maxTextureDimension2D || h > this.d.limits.maxTextureDimension2D) return false
+    if (o.scene.lodAdaptativo && (!this.estado.recorte || o.semFrustum)) return false
     if (o.clima) o = { ...o, scene: { ...o.scene, ...o.clima.cena, fog: (Number(o.scene.fog) || 0) + (Number(o.clima.neblina) || 0) } }
     const shaders = shaderLista(o, 'wgsl')
     const material = shaders.size ? RUNE_WEBGPU.material(this.estado, shaders) : null
@@ -1157,7 +1184,7 @@ class RuneRendererGPU {
     passe.setBindGroup(0, grupo)
     passe.setBindGroup(1, this.sombraBind)
     let atual = -1
-    for (const [i, l] of lotes.entries()) {
+    for (const l of lotes) {
       const variante = (l.dupla ? 3 : espelho ? 6 : 0) + (l.misturar || 0)
       if (variante !== atual) {
         atual = variante
@@ -1165,12 +1192,15 @@ class RuneRendererGPU {
       }
       passe.setBindGroup(2, l.textura)
       passe.setBindGroup(3, l.terrenoBind)
-      passe.setVertexBuffer(0, l.g.p)
-      passe.setVertexBuffer(1, l.g.n)
-      passe.setVertexBuffer(2, l.g.uv)
-      passe.setVertexBuffer(3, l.g.face)
-      if (recorte) passe.drawIndirect(this.comandos, i * 16)
-      else passe.draw(l.g.count, l.ents.length, 0, l.inicio)
+      const niveis = recorte && l.niveis ? [l.g, ...l.niveis] : [l.g]
+      for (const [i, g] of niveis.entries()) {
+        passe.setVertexBuffer(0, g.p)
+        passe.setVertexBuffer(1, g.n)
+        passe.setVertexBuffer(2, g.uv)
+        passe.setVertexBuffer(3, g.face)
+        if (recorte) passe.drawIndirect(this.comandos, (l.ordem + i) * 16)
+        else passe.draw(g.count, l.ents.length, 0, l.inicio)
+      }
     }
   }
 
@@ -1181,13 +1211,13 @@ class RuneRendererGPU {
     passe.setBindGroup(1, this.sombraBind)
     passe.setBindGroup(2, this.brancoBind)
     passe.setBindGroup(3, this.semTerrenoBind)
-    for (const [i, l] of lotes.entries()) {
+    for (const l of lotes) {
       if (!l.contorno) continue
       passe.setVertexBuffer(0, l.g.p)
       passe.setVertexBuffer(1, l.g.n)
       passe.setVertexBuffer(2, l.g.uv)
       passe.setVertexBuffer(3, l.g.face)
-      if (recorte) passe.drawIndirect(this.comandos, i * 16)
+      if (recorte) passe.drawIndirect(this.comandos, l.ordem * 16)
       else passe.draw(l.g.count, l.ents.length, 0, l.inicio)
     }
   }
@@ -1222,7 +1252,7 @@ class RuneRendererGPU {
     const { opacos: lotesOpacos, transparentes } = this.lotes(o, C, lago)
     const lotes = lotesOpacos.concat(transparentes)
     const totalOpacos = lotesOpacos.reduce((n, l) => n + l.ents.length, 0)
-    const recorte = !lago && !!this.estado.recorte && !o.semFrustum && totalOpacos >= 128 && lotesOpacos.length <= 1024
+    const recorte = !!this.estado.recorte && !o.semFrustum && lotesOpacos.length > 0 && lotesOpacos.length <= 1024 && (totalOpacos >= 128 || lotesOpacos.some(l => l.lod))
     this.grupos(lotes, recorte ? totalOpacos : 0, material, o)
     const ceu = this.ceuDados(o, C)
     const perfil = o.post === false ? null : R3D.perfilDe(o.scene)
@@ -1230,7 +1260,7 @@ class RuneRendererGPU {
     const volume = this.raiosVolume(o, C, solVp)
     const raios = R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
-    if (recorte) this.recortar(cmd, lotesOpacos, C)
+    if (recorte) this.recortar(cmd, lotesOpacos, C, totalOpacos + transparentes.length)
     const usaParticulas = !!o.parts?.length
     if (usaParticulas) {
       if (!this.particulas) this.particulas = new RuneParticulasGPU(this.estado, this.cenaBuffer)
@@ -1363,7 +1393,7 @@ class RuneRendererGPU {
     for (const filtros of this.texturas.values()) for (const t of filtros.values()) t.tex.destroy()
     this.texturas.clear()
     for (const p of this.passesRaios) if (p) p.buffer.destroy()
-    for (const b of [this.instBuffer, this.indiceBuffer, this.comandos, this.tamanhos, this.planos]) if (b) b.destroy()
+    for (const b of [this.instBuffer, this.indiceBuffer, this.comandos, this.faixas, this.planos]) if (b) b.destroy()
     for (const [chave, g] of this.geos) this.soltarGeometria(chave, g)
     if (this.blit) {
       const gl = this.r.gl

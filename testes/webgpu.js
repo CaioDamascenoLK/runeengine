@@ -149,6 +149,21 @@ async function rodar () {
         const diff = cortado.reduce((n, v, i) => n + Math.abs(v - direto[i]), 0) / cortado.length
         outro.liberar()
         recorte = { indiretos, diff }
+        const p = { ...o, scene: { ...o.scene, lodAdaptativo: true }, cam: { eye: [0, 0, 5], target: [0, 0, 0], fov: 48 },
+          ents: [[-1.2, 0], [0, -7], [8, -40], [100, 0]].map(([x, z], i) => ({ ...e('lod-' + i, x, 0, '#c8e4dd', 'sphere'), z })) }
+        const lodRenderer = new R.R3D.Renderer(cv.cloneNode())
+        lodRenderer.render(p)
+        await lodRenderer.gpu?.pendente
+        const leituraLOD = estado.device.createBuffer({ size: 48, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })
+        const leituraCmd = estado.device.createCommandEncoder()
+        leituraCmd.copyBufferToBuffer(lodRenderer.gpu.comandos, 0, leituraLOD, 0, 48)
+        estado.device.queue.submit([leituraCmd.finish()])
+        await leituraLOD.mapAsync(GPUMapMode.READ)
+        const lod = Array.from(new Uint32Array(leituraLOD.getMappedRange()))
+        leituraLOD.unmap()
+        leituraLOD.destroy()
+        lodRenderer.liberar()
+        recorte.lod = lod
       }
       return { medidas, recorte, adapter: true, gpuBackend, fallback, lotes, diff: diff / (cv.width * cv.height * 3), mudou, sombra, erros, glPng, gpuPng, texturas: [opaca, suave, aditiva] }
     })
@@ -181,6 +196,10 @@ async function rodar () {
       assert.deepEqual([r.recorte.indiretos[1], r.recorte.indiretos[5], r.recorte.indiretos[7]], [18, 18, 128])
       assert.ok(r.recorte.diff < 0.5, 'o recorte preserva a imagem')
       console.log('Compute: 36 de 256 instâncias visíveis em dois lotes. Diferença:', r.recorte.diff)
+      const lod = r.recorte.lod
+      assert.deepEqual([lod[1], lod[5], lod[9]], [1, 1, 1])
+      assert.ok(lod[0] > lod[4] && lod[4] > lod[8], JSON.stringify(lod))
+      console.log('LOD WebGPU: uma esfera em cada nível. Vértices:', [lod[0], lod[4], lod[8]])
     } else console.log('Desenho indireto indisponível. O caminho de desenho direto foi verificado.')
     for (const [nome, data] of [['webgl2', r.glPng], ['webgpu', r.gpuPng]]) {
       if (process.env.RUNE_CAPTURA) await writeFile(process.env.RUNE_CAPTURA + '-' + nome + '.png', Buffer.from(data.split(',')[1], 'base64'))
