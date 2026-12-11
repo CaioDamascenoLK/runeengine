@@ -387,6 +387,18 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - `node testes/raios.js` compara a energia da imagem com e sem obstáculos
   e com a opção de neblina. O raymarch volumétrico continua pendente.
 
+## Partículas naturais e vento (1.32.4)
+
+- Os presets ficam em `PART_OPTS`. Pétalas e folhas consultam o vento e a
+  superfície do cenário. Os anéis usam linhas no plano da água.
+- Vaga-lumes pulsam com fases diferentes. Até dois dos mais brilhantes
+  usam as vagas restantes na lista de luzes pontuais, sem sombras.
+- A poeira usa o alcance e o cone das luzes com raios ou feixe. O modelo
+  do vento no terreno usa a altura local de cada planta para manter a base
+  firme. Troncos da camada de árvores ficam firmes.
+- As cenas com essas partículas usam a reserva WebGL2 enquanto o passe
+  de partículas do WebGPU estiver em migração.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

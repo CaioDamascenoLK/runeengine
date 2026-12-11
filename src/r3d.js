@@ -1012,9 +1012,10 @@ void main() {
   vec3 sn = normalize(mat3(Mm) * aS);
   w.xyz += sn * oo;
   if (uBal.x > 0.0) {
-    float hb = clamp((aP.y - uBal.z) * uBal.w, 0.0, 1.0);
+    float hb = uBal.w < 0.0 ? aU.x : clamp((aP.y - uBal.z) * uBal.w, 0.0, 1.0);
     float kb = hb * hb * uBal.x * (1.0 + uVen.z * 1.4);
-    vec3 o = Mm[3].xyz;
+    vec3 o = uBal.w < 0.0 ? w.xyz : Mm[3].xyz;
+    if (uBal.w < 0.0) kb *= min(uVen.z * 2.0, 1.0);
     float tv = uBal.y * (1.0 + uVen.z * 0.8);
     w.x += (sin(tv * 1.5 + o.x * 0.9 + o.z * 0.6 + hb * 1.7) * 0.8 + sin(tv * 2.7 + o.z * 1.3) * 0.2) * kb;
     w.z += (cos(tv * 1.2 + o.z * 0.8 + o.x * 0.5 + hb * 1.3) * 0.6 + cos(tv * 2.3 + o.x * 1.1) * 0.15) * kb;
@@ -1044,6 +1045,7 @@ void main() {
 attribute vec2 aO;
 attribute vec4 aC;
 attribute vec2 aS;
+attribute vec3 aGiro;
 uniform mat4 uV;
 uniform mat4 uP;
 uniform vec3 uAmb;
@@ -1056,6 +1058,7 @@ uniform float uFogD;
 varying vec2 vO;
 varying vec4 vC;
 varying float vFog;
+varying float vForma;
 vec3 litAt(vec3 P) {
   vec3 l = uAmb * 0.2 + uSunCol * 0.12;
   for (int i = 0; i < 8; i++) {
@@ -1073,7 +1076,14 @@ vec3 litAt(vec3 P) {
 }
 void main() {
   vec4 v = uV * vec4(aP, 1.0);
-  v.xy += aO * aS.x * 0.5;
+  if (aGiro.x > 0.5) {
+    vec2 p = vec2(aO.x * (aGiro.x > 1.5 ? 0.48 : 0.8), aO.y) * aS.x * 0.5;
+    float c = cos(aGiro.y), s = sin(aGiro.y);
+    float q = cos(aGiro.z), h = sin(aGiro.z);
+    vec3 d = vec3(p.x * c - p.y * q * s, p.y * h, p.x * s + p.y * q * c);
+    v = uV * vec4(aP + d, 1.0);
+  } else v.xy += aO * aS.x * 0.5;
+  vForma = aGiro.x;
   gl_Position = uP * v;
   vO = aO;
   vec3 col = aC.rgb;
@@ -1087,11 +1097,12 @@ uniform float uAdd;
 varying vec2 vO;
 varying vec4 vC;
 varying float vFog;
+varying float vForma;
 void main() {
   float r = length(vO);
   if (r > 1.0) discard;
   float a = 1.0 - r;
-  a = a * a * (3.0 - 2.0 * a);
+  a = vForma > 0.5 ? 1.0 - smoothstep(0.84, 0.95, r) : a * a * (3.0 - 2.0 * a);
   if (uAdd > 0.5) gl_FragColor = vec4(vC.rgb, vC.a * a * (1.0 - vFog));
   else gl_FragColor = vec4(mix(vC.rgb, uFogC, vFog), vC.a * a);
 }`
@@ -4228,10 +4239,61 @@ void main() {
       gl.useProgram(this.prog)
       if (this.loc.uSemLuz) gl.uniform1f(this.loc.uSemLuz, 0)
     }
+    luzesVagalume (o, max) {
+      if (!o.look) return []
+      const candidatas = []
+      for (const [e, st] of o.parts || []) {
+        if (e.c.particles.preset !== 'vagalumes') continue
+        for (const p of st.list) {
+          const a = o.look(p, e.c.particles).a
+          if (a > 0.7) candidatas.push({ p, a })
+        }
+      }
+      candidatas.sort((a, b) => b.a - a.a)
+      return candidatas.slice(0, Math.min(2, max)).map(({ p, a }) => ({
+        x: p.x, y: p.y, z: p.z,
+        c: { light: { tipo: 'ponto', color: '#e9ffaa', power: a * 0.35, range: 0.9, sombra: false } }
+      }))
+    }
+    forcaFeixe (o, p) {
+      let luz = 0
+      const D = this.lightData
+      D.lights.forEach((e, i) => {
+        const l = e.c.light
+        if (!luzTemRaios(e, o) && !(l.tipo === 'cone' && Number(l.feixe) > 0)) return
+        if (l.tipo === 'sol') {
+          luz = Math.max(luz, Math.min(1, Number(l.raios)))
+          return
+        }
+        const j = i * 4
+        const x = p.x - D.pl[j], y = p.y - D.pl[j + 1], z = p.z - D.pl[j + 2]
+        const d = Math.hypot(x, y, z)
+        const dot = (x * D.pd[j] + y * D.pd[j + 1] + z * D.pd[j + 2]) / Math.max(0.001, d)
+        const f = l.tipo === 'cone' ? Math.max(0, Math.min(1, (dot - D.pk[j]) * 9)) : 1
+        luz = Math.max(luz, f * Math.max(0, 1 - d / D.pl[j + 3]))
+      })
+      return luz
+    }
+    aneisPetalas (list) {
+      const arr = []
+      const op = []
+      for (const [, st] of list) for (const a of st?.aneis || []) {
+        const r = 0.04 + a.t * 0.65
+        const k = Math.max(0, 1 - a.t / 0.75)
+        for (const j of Array.from({ length: 20 }, (_, i) => i)) {
+          const p = j * Math.PI / 10
+          const q = p + Math.PI / 10
+          arr.push(a.x + Math.cos(p) * r, a.y, a.z + Math.sin(p) * r, a.x + Math.cos(q) * r, a.y, a.z + Math.sin(q) * r)
+          op.push(k, k)
+        }
+      }
+      this.segs(arr, [0.62, 0.78, 1, 0.55], true, op)
+    }
     parts (o) {
       const D = this.lightData
       const list = o.parts || []
       if (!D || !list.length || !o.look) return
+      this.aneisPetalas(list)
       const V = this.cam.V
       const add = []
       const nor = []
@@ -4239,6 +4301,7 @@ void main() {
         if (!st || !st.list.length) continue
         for (const p of st.list) {
           const v = o.look(p, e.c.particles)
+          if (v.d.feixe) v.a *= this.forcaFeixe(o, p)
           if (v.a <= 0.003) continue
           const dz = V[2] * p.x + V[6] * p.y + V[10] * p.z + V[14]
           if (dz > -0.05) continue
@@ -4252,7 +4315,7 @@ void main() {
       if (!this.pprog) {
         this.pprog = this.program(PVS, PFS)
         const p = this.pprog
-        this.ploc = { aP: gl.getAttribLocation(p, 'aP'), aO: gl.getAttribLocation(p, 'aO'), aC: gl.getAttribLocation(p, 'aC'), aS: gl.getAttribLocation(p, 'aS') }
+        this.ploc = { aP: gl.getAttribLocation(p, 'aP'), aO: gl.getAttribLocation(p, 'aO'), aC: gl.getAttribLocation(p, 'aC'), aS: gl.getAttribLocation(p, 'aS'), aGiro: gl.getAttribLocation(p, 'aGiro') }
         for (const u of ['uV', 'uP', 'uAmb', 'uSunCol', 'uPL', 'uPC', 'uPD', 'uPK', 'uFogD', 'uFogC', 'uAdd']) this.ploc[u] = gl.getUniformLocation(p, u)
         this.pbuf = gl.createBuffer()
       }
@@ -4269,11 +4332,11 @@ void main() {
       gl.uniform1f(Lc.uFogD, D.fog)
       gl.uniform3f(Lc.uFogC, D.fogC[0], D.fogC[1], D.fogC[2])
       gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf)
-      const F = 11
+      const F = 14
       const S = F * 4
-      for (const [k, ab] of [[0, 'aP'], [3, 'aO'], [5, 'aC'], [9, 'aS']]) {
+      for (const [k, ab] of [[0, 'aP'], [3, 'aO'], [5, 'aC'], [9, 'aS'], [11, 'aGiro']]) {
         gl.enableVertexAttribArray(Lc[ab])
-        gl.vertexAttribPointer(Lc[ab], ab === 'aP' ? 3 : ab === 'aC' ? 4 : 2, gl.FLOAT, false, S, k * 4)
+        gl.vertexAttribPointer(Lc[ab], (ab === 'aP' || ab === 'aGiro') ? 3 : ab === 'aC' ? 4 : 2, gl.FLOAT, false, S, k * 4)
       }
       gl.enable(gl.BLEND)
       gl.depthMask(false)
@@ -4284,18 +4347,22 @@ void main() {
         let j = 0
         for (const [p, v] of arr) {
           const lit = v.d.lit ? 1 : 0
+          const brilho = v.d.pisca ? 1.8 : 1
           for (const c of corners) {
             buf[j] = p.x
             buf[j + 1] = p.y
             buf[j + 2] = p.z
             buf[j + 3] = c[0]
             buf[j + 4] = c[1]
-            buf[j + 5] = v.r / 255
-            buf[j + 6] = v.g / 255
-            buf[j + 7] = v.b / 255
+            buf[j + 5] = v.r * brilho / 255
+            buf[j + 6] = v.g * brilho / 255
+            buf[j + 7] = v.b * brilho / 255
             buf[j + 8] = Math.min(1, v.a)
             buf[j + 9] = v.s
             buf[j + 10] = lit
+            buf[j + 11] = v.d.forma || 0
+            buf[j + 12] = p.seed * 6.28 + p.age * (p.noChao ? 0.7 : 2.8)
+            buf[j + 13] = p.noChao ? 0.05 : 0.5 + p.age * 3.2
             j += F
           }
         }
@@ -4304,7 +4371,7 @@ void main() {
         gl.blendFunc(gl.SRC_ALPHA, isAdd ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA)
         this.desenhaArrays(gl.TRIANGLES, 0, arr.length * 6)
       }
-      for (const ab of ['aP', 'aO', 'aC', 'aS']) gl.disableVertexAttribArray(Lc[ab])
+      for (const ab of ['aP', 'aO', 'aC', 'aS', 'aGiro']) gl.disableVertexAttribArray(Lc[ab])
       gl.depthMask(true)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       gl.useProgram(this.prog)
@@ -4854,6 +4921,7 @@ void main() {
       const dist2 = e => ((e.x || 0) - ce[0]) ** 2 + ((e.y || 0) - ce[1]) ** 2 + ((e.z || 0) - ce[2]) ** 2
       const noiteK = o.noite === undefined ? 1 : Number(o.noite) || 0
       const todas = o.ents.filter(e => e.c.light && !e.hide && e.active !== false && !(e.c.light.acendeNoite && noiteK < 0.02) && !(SOL_OV && SOL_OV.e === e && SOL_OV.forca < 0.003)).sort((a, b) => ((b.c.light.tipo === 'sol') - (a.c.light.tipo === 'sol')) || dist2(a) - dist2(b)).slice(0, 8)
+      if (todas.length < 8) todas.push(...this.luzesVagalume(o, 8 - todas.length))
       const lamp = e => e.c.light.tipo !== 'sol' && fazSombra(e)
       const lights = todas.filter(lamp).concat(todas.filter(e => !lamp(e)))
       const pl = new Float32Array(32)
@@ -5679,7 +5747,7 @@ void main() {
       }
       const usaTex = m.tex && o.assets && o.assets.img[m.tex]
       const sc = usaTex ? [e.sx, e.sy, e.sz].map(v => Math.round(Math.abs(v === undefined ? 1 : v) * 1000)).join(',') : ''
-      return [m.shape, usaTex ? m.tex : '', m.texModo || '', m.texTam || '', m.tile || '', m.texGiro ? 1 : 0, m.texAlfa || '', m.relevo || 0, m.estilo || (m.toon === false ? 's' : 'c'), m.metal || 0, m.rugoso === undefined ? '' : m.rugoso, m.glow || 0, m.molha === false ? 0 : 1, m.balanco || 0, m.ondulaPeixe ? 1 : 0, m.semLuz ? 1 : 0, (m.outline || 0) > 0 ? 1 : 0, m.brilhoNoite ? 1 : 0, m.plano ? 1 : 0, m.quadro || 0, m.nitido ? 1 : 0, m.texAlfa === 'luz' ? m.luzCor || '' : '', sc].join('|')
+      return [m.shape, usaTex ? m.tex : '', m.texModo || '', m.texTam || '', m.tile || '', m.texGiro ? 1 : 0, m.texAlfa || '', m.relevo || 0, m.estilo || (m.toon === false ? 's' : 'c'), m.metal || 0, m.rugoso === undefined ? '' : m.rugoso, m.glow || 0, m.molha === false ? 0 : 1, m.balanco || 0, m.ventoTerreno ? 1 : 0, m.ondulaPeixe ? 1 : 0, m.semLuz ? 1 : 0, (m.outline || 0) > 0 ? 1 : 0, m.brilhoNoite ? 1 : 0, m.plano ? 1 : 0, m.quadro || 0, m.nitido ? 1 : 0, m.texAlfa === 'luz' ? m.luzCor || '' : '', sc].join('|')
     }
     dadosInst (arr) {
       const I = this.inst
@@ -6116,7 +6184,7 @@ void main() {
       gl.uniform4f(L.uPBR, est === 'realista' && !selected ? 1 : 0, Math.max(0, Math.min(1, Number(m.metal) || 0)), m.rugoso === undefined || m.rugoso === '' ? 0.5 : Math.max(0, Math.min(1, Number(m.rugoso))), 0)
       gl.uniform1f(L.uGlow, (m.glow || 0) * (m.brilhoNoite ? (o.noite === undefined ? 1 : o.noite) : 1))
       if (L.uMolhaObj) gl.uniform1f(L.uMolhaObj, m.molha === false || (Number(m.glow) || 0) > 0.6 || m.naCamera ? 0 : 1)
-      if (L.uBal) gl.uniform4f(L.uBal, Number(m.balanco) || 0, this.tAgua || 0, -0.5, 1)
+      if (L.uBal) gl.uniform4f(L.uBal, Number(m.balanco) || 0, this.tAgua || 0, -0.5, m.ventoTerreno ? -1 : 1)
       if (L.uPeixe) gl.uniform2f(L.uPeixe, m.ondulaPeixe ? 0.55 : 0, this.tAgua || 0)
       gl.uniform1f(L.uSemLuz, m.semLuz ? 1 : 0)
       gl.uniform1f(L.uAlpha, m.alpha === undefined ? 1 : m.alpha)

@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.3'
+  const VERSION = '1.32.4'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -1249,12 +1249,16 @@ const Rune = (() => {
     chuva: { rate: 160, life: 1.1, size: [2.2, 0.03], end: 1, speed: [900, 11], spread: 0.05, area: [1000, 14], lift: [0, 0], drag: 0, sway: 0, c1: '#9fb8ff', c2: '#9fb8ff', alpha: 0.6, glow: false, down: true, streak: true, lit: true },
     bolhas: { rate: 7, life: 7, size: [5, 0.07], end: 0.85, speed: [40, 0.25], spread: 0.35, area: [16, 0.25], lift: [40, 0.55], drag: 0.25, sway: 2.2, c1: '#eafcff', c2: '#bfeeff', alpha: 0.8, glow: true },
     plancton: { rate: 30, life: 9, size: [2, 0.03], end: 1, speed: [4, 0.04], spread: 3.2, area: [420, 9], lift: [0, -0.012], drag: 0.4, sway: 2.5, c1: '#e9f7ff', c2: '#cfeaff', alpha: 0.7, glow: true, lit: true, vol: true },
+    vagalumes: { rate: 13, life: 8, size: [3.8, 0.075], end: 0.9, speed: [12, 0.15], spread: 3.1, area: [400, 7], lift: [0, 0], drag: 0.32, sway: 2.2, c1: '#e9ffaa', c2: '#f5cf64', alpha: 1.4, glow: true, vol: true, pisca: true },
+    petalas: { rate: 14, life: 10, size: [9, 0.12], end: 0.9, speed: [40, 0.45], spread: 0.35, area: [220, 4], lift: [-3, -0.18], drag: 0.18, sway: 1.8, c1: '#ffcce1', c2: '#c7609d', alpha: 0.9, glow: false, down: true, lit: true, forma: 1, vento: 0.7 },
+    folhas: { rate: 12, life: 9, size: [12, 0.23], end: 0.9, speed: [48, 0.6], spread: 0.55, area: [250, 5], lift: [-6, -0.23], drag: 0.2, sway: 2.8, c1: '#dca950', c2: '#995633', alpha: 0.95, glow: false, down: true, lit: true, forma: 2, vento: 1.5 },
+    poeiraFeixe: { rate: 28, life: 7, size: [2.8, 0.035], end: 1, speed: [6, 0.07], spread: 3.1, area: [300, 5], lift: [0, 0], drag: 0.3, sway: 2, c1: '#fff3d5', c2: '#ffe6b0', alpha: 0.85, glow: true, vol: true, feixe: true },
     magia: { rate: 40, life: 1.4, size: [8, 0.1], end: 0, speed: [50, 0.6], spread: 3.2, area: [30, 0.4], lift: [30, 0.3], drag: 0.7, sway: 3, c1: '#7ef3ff', c2: '#c86bff', alpha: 1, glow: true },
     fogueira: { sub: [{ p: 'fogo' }, { p: 'brasas' }, { p: 'fumaca', r: 0.7, up: [46, 0.6] }] },
     vela: { sub: [{ p: 'chama' }] },
     tocha: { sub: [{ p: 'fogo', k: 0.55, r: 0.7 }, { p: 'brasas', k: 0.6, r: 0.5 }, { p: 'fumaca', k: 0.5, r: 0.45, up: [26, 0.35] }] }
   }
-  const PART_OPTS = [['fogo', 'Fogo'], ['fogueira', 'Fogueira (fogo, brasas e fumaça)'], ['vela', 'Chama de vela'], ['tocha', 'Tocha'], ['brasas', 'Brasas'], ['faiscas', 'Faíscas'], ['fumaca', 'Fumaça'], ['poeira', 'Poeira no ar (brilha na luz)'], ['gas', 'Gás ou névoa (brilha na luz)'], ['neve', 'Neve'], ['chuva', 'Chuva'], ['bolhas', 'Bolhas (água)'], ['plancton', 'Plâncton no mar (pontinhos boiando)'], ['magia', 'Magia']]
+  const PART_OPTS = [['fogo', 'Fogo'], ['fogueira', 'Fogueira (fogo, brasas e fumaça)'], ['vela', 'Chama de vela'], ['tocha', 'Tocha'], ['brasas', 'Brasas'], ['faiscas', 'Faíscas'], ['fumaca', 'Fumaça'], ['poeira', 'Poeira no ar (brilha na luz)'], ['gas', 'Gás ou névoa (brilha na luz)'], ['neve', 'Neve'], ['chuva', 'Chuva'], ['bolhas', 'Bolhas (água)'], ['plancton', 'Plâncton no mar (pontinhos boiando)'], ['magia', 'Magia'], ['vagalumes', 'Vaga-lumes'], ['petalas', 'Pétalas caindo'], ['folhas', 'Folhas voando'], ['poeiraFeixe', 'Poeira na luz']]
   const RGB = new Map()
   function rgb255 (hx) {
     const k = String(hx || '#ffffff')
@@ -1269,7 +1273,7 @@ const Rune = (() => {
   const seedOf = id => Array.from(String(id || '')).reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7)
   const flick = (t, s, k) => k > 0 ? 1 - k * 0.55 * (0.5 + 0.5 * (0.55 * Math.sin(t * 9.7 + s) + 0.3 * Math.sin(t * 23.3 + s * 2.1) + 0.15 * Math.sin(t * 47.1 + s * 3.7))) : 1
   if (typeof R3D !== 'undefined' && R3D.R3F) Object.assign(R3D.R3F, { flick, seedOf })
-  const partState = () => ({ list: [], acc: [], burst: 0 })
+  const partState = () => ({ list: [], acc: [], burst: 0, aneis: [] })
   function seguirRaiz (el, sel) {
     if (sel) {
       try {
@@ -3302,11 +3306,30 @@ const Rune = (() => {
     }
     g.restore()
   }
-  function partStep (e, st, dt, three, t) {
+  function partMeio (e, ents, vento) {
+    if (!PARTS[e.c.particles.preset]?.forma) return null
+    const perto = ents.filter(o => !o.hide && o.active !== false && o._alive !== false && o._L === e._L)
+    const agua = perto.find(o => o.c.agua && o.c.agua.on !== false)
+    const lagos = perto.filter(o => o.c.mesh?.aguaSuperficie)
+    const chao = perto.filter(o => o.solido && o.c.mesh?.shape === 'plane')
+    return {
+      vento: vento || [0, 0, 0],
+      superficie (x, z) {
+        const cabe = o => Math.abs(x - (o.x || 0)) <= Math.abs(o.sx || 1) * 0.5 && Math.abs(z - (o.z || 0)) <= Math.abs(o.sz || 1) * 0.5
+        const lago = lagos.find(cabe)
+        if (lago) return [lago.y || 0, true]
+        if (agua && !lagos.length) return [agua.y || 0, true]
+        const base = chao.filter(cabe).reduce((y, o) => Math.max(y, o.y || 0), -Infinity)
+        return [base, false]
+      }
+    }
+  }
+  function partStep (e, st, dt, three, t, meio) {
     const c = e.c.particles
     if (!c || !st) return
     const m = three ? 1 : 0
     const L = st.list
+    if (st.aneis.length) st.aneis = st.aneis.filter(a => (a.t += dt) < 0.75)
     let i = 0
     while (i < L.length) {
       const p = L[i]
@@ -3321,10 +3344,31 @@ const Rune = (() => {
       p.vx *= dr
       p.vz *= dr
       p.vy = p.vy * dr + (three ? d.lift[1] : -d.lift[0]) * dt
+      const yAntes = p.y
+      if (meio && d.vento) {
+        const [vx, vz, rajada] = meio.vento
+        const k = dt * d.vento * rajada
+        p.vx += vx * k
+        p.vz += vz * k
+      }
       const sw = d.sway ? Math.sin(p.age * 2.7 + p.seed * 6.28) * d.sway * (three ? 0.18 : 14) : 0
       p.x += (p.vx + sw) * dt
       p.y += p.vy * dt
       if (three) p.z += (p.vz + (d.sway ? Math.cos(p.age * 2.1 + p.seed * 9) * d.sway * 0.18 : 0)) * dt
+      if (meio && d.forma) {
+        const [piso, agua] = meio.superficie(p.x, p.z)
+        if ((p.y <= piso && yAntes >= piso) || (p.noChao && p.y <= piso + 0.01)) {
+          p.y = piso + 0.005
+          p.vy = 0
+          p.vx *= Math.max(0, 1 - dt * (d.forma === 2 ? 2 : 7))
+          p.vz *= Math.max(0, 1 - dt * (d.forma === 2 ? 2 : 7))
+          if (!p.noChao && agua) {
+            if (st.aneis.length >= 40) st.aneis.shift()
+            st.aneis.push({ x: p.x, y: p.y, z: p.z, t: 0 })
+          }
+          p.noChao = true
+        } else p.noChao = false
+      }
       i++
     }
     if (c.on === false && !st.burst) return
@@ -3382,7 +3426,8 @@ const Rune = (() => {
     const qq = Math.round(q * 10) / 10
     const fi = Math.min(1, q / 0.08)
     const fo = Math.min(1, (1 - q) / 0.45)
-    return { d, s: p.s * (1 + (d.end - 1) * q), a: d.alpha * fi * fo * (c.alpha === undefined ? 1 : Number(c.alpha)), r: Math.round(a1[0] + (a2[0] - a1[0]) * qq), g: Math.round(a1[1] + (a2[1] - a1[1]) * qq), b: Math.round(a1[2] + (a2[2] - a1[2]) * qq) }
+    const pulso = d.pisca ? 0.025 + 0.975 * Math.pow(Math.max(0, Math.sin(p.age * (2.5 + p.seed * 3) + p.seed * 31)), 6) : 1
+    return { d, s: p.s * (1 + (d.end - 1) * q), a: d.alpha * fi * fo * pulso * (c.alpha === undefined ? 1 : Number(c.alpha)), r: Math.round(a1[0] + (a2[0] - a1[0]) * qq), g: Math.round(a1[1] + (a2[1] - a1[1]) * qq), b: Math.round(a1[2] + (a2[2] - a1[2]) * qq) }
   }
   const SPR = new Map()
   function softDot (r, g, b) {
@@ -10856,7 +10901,13 @@ function aoClicar (e) {
         this.rondaAll(dt)
         this.navAll(dt)
         for (const e of this.ents) {
-          if (e._alive && e.active !== false && e.c.particles) partStep(e, e._pt || (e._pt = partState()), dt, is3(this, e), this.t)
+          if (e._alive && e.active !== false && e.c.particles) {
+            const three = is3(this, e)
+            const temVento = three && PARTS[e.c.particles.preset]?.forma
+            const vento = temVento ? this.ents.find(o => o._L === e._L && o._alive && o.active !== false && o.c.clima?.on !== false && o._cl)?._cl : null
+            const meio = temVento ? partMeio(e, this.ents, vento ? [vento.vx, vento.vz, vento.raj] : null) : null
+            partStep(e, e._pt || (e._pt = partState()), dt, three, this.t, meio)
+          }
           if (e._alive && e.active !== false && e.c.chuva) chuvaStep(this, e, e._ch || (e._ch = chuvaState()), dt)
           if (e._alive && e.active !== false && e.c.cardume) cardumeStep(e, e._cd || (e._cd = cardumeState()), dt, cardumeMeio(e, this.ents, this.assets))
           if (e._alive && e.active !== false && e.c.clima && is3(this, e)) climaStep(this, e, e._cl || (e._cl = climaState()), dt)
@@ -11877,5 +11928,5 @@ function aoClicar (e) {
     await g.start()
   }
 
-  return { PLANOS, planoIdx, H2, H3, hierPassa, hierDesc, hierCiclo, hierRelativos, hierCopia, TIPO, lerCampos, compSource, trechoCampos, HUD_ANC, HUD_TIPOS, hudItemNovo, hudDraw, pixelDesenha, pixelLargura, hudVars, hudFmt, hudCond, hudVal, clothCols, meshCollider, meshColliderAsync, colisorPronto, isMeshCol, hitForma, cloth3Init, cloth3Mesh, cloth3Step, clothEnt, LIQS, LIQ_OPTS, liqState, liqStep, liqDraw2D, softInit, softSig, softStep, softDraw, uiCss, bindImgs, PARTS, PART_OPTS, partState, partStep, partLook, partDraw2D, seguirMat, seguirRaiz, planoNoQuad, chuvaState, chuvaStep, chuvaDesenha, chuvaClarao, PEIXE_GEO, cardumeState, cardumeMeio, cardumeStep, cardumeExtras, aguaOp, sprite3dExtras, navGrade, navAchar, navPes, navObstaculo, chuvaOp, chuvaChao, hexRgb, CLIMA_TEMPOS, climaState, climaStep, climaOp, climaHoraTxt, geraRnd, geraFachada, geraPiso, geraPedraGeo, geraRodar, FILTROS, FILTRO_CAMPOS, filtroBase, filtroParams, FiltroGL, vigiaState, vigiaNome, vigiaPan, vigiaCam, vigiaVe, vigiaFiltro, rondaRota, rondaTabela, rondaNivelDe, rondaBloqueado, rondaState, light2D, flick, seedOf, hitBox, crispOf, inlineFix, COMPAT, scopeNames, normPath, PAD, PADS, TIMERS, scriptSource, nodeSource, srcKey, modBody, webfonts, UI_CSS, HOOKS, MOD_HOOKS, pivot2D, keyOf, fillText, VERSION, COMP, COMP_ORDER, NODES, CATS, KEYS, CMP, PROPS, FONTS, EASE_N, DEFAULT_SCRIPT, newComp, newEntity, newScene, newProject, Assets, Game, R3D, drawEnt2D, vis2D, clone, uid, toStr, keyLabel, normKey, compileGraph, boot, clamp, lerp }
+  return { PLANOS, planoIdx, H2, H3, hierPassa, hierDesc, hierCiclo, hierRelativos, hierCopia, TIPO, lerCampos, compSource, trechoCampos, HUD_ANC, HUD_TIPOS, hudItemNovo, hudDraw, pixelDesenha, pixelLargura, hudVars, hudFmt, hudCond, hudVal, clothCols, meshCollider, meshColliderAsync, colisorPronto, isMeshCol, hitForma, cloth3Init, cloth3Mesh, cloth3Step, clothEnt, LIQS, LIQ_OPTS, liqState, liqStep, liqDraw2D, softInit, softSig, softStep, softDraw, uiCss, bindImgs, PARTS, PART_OPTS, partState, partMeio, partStep, partLook, partDraw2D, seguirMat, seguirRaiz, planoNoQuad, chuvaState, chuvaStep, chuvaDesenha, chuvaClarao, PEIXE_GEO, cardumeState, cardumeMeio, cardumeStep, cardumeExtras, aguaOp, sprite3dExtras, navGrade, navAchar, navPes, navObstaculo, chuvaOp, chuvaChao, hexRgb, CLIMA_TEMPOS, climaState, climaStep, climaOp, climaHoraTxt, geraRnd, geraFachada, geraPiso, geraPedraGeo, geraRodar, FILTROS, FILTRO_CAMPOS, filtroBase, filtroParams, FiltroGL, vigiaState, vigiaNome, vigiaPan, vigiaCam, vigiaVe, vigiaFiltro, rondaRota, rondaTabela, rondaNivelDe, rondaBloqueado, rondaState, light2D, flick, seedOf, hitBox, crispOf, inlineFix, COMPAT, scopeNames, normPath, PAD, PADS, TIMERS, scriptSource, nodeSource, srcKey, modBody, webfonts, UI_CSS, HOOKS, MOD_HOOKS, pivot2D, keyOf, fillText, VERSION, COMP, COMP_ORDER, NODES, CATS, KEYS, CMP, PROPS, FONTS, EASE_N, DEFAULT_SCRIPT, newComp, newEntity, newScene, newProject, Assets, Game, R3D, drawEnt2D, vis2D, clone, uid, toStr, keyLabel, normKey, compileGraph, boot, clamp, lerp }
 })()

@@ -1,4 +1,9 @@
-const EN_TXT = `Raios de luz	Light shafts
+const EN_TXT = `Vaga-lumes	Fireflies
+Pétalas caindo	Falling petals
+Folhas voando	Flying leaves
+Poeira na luz	Dust in light
+Balanço no vento	Wind sway
+Raios de luz	Light shafts
 Cor dos raios	Shaft color
 Densidade dos raios	Shaft density
 Decaimento dos raios	Shaft decay

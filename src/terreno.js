@@ -479,7 +479,7 @@ const TER = (() => {
   }
   function novaVeg (tipo) {
     const d = VEG[tipo] || VEG.grama
-    return { id: 'v' + Math.random().toString(36).slice(2, 8), tipo: VEG[tipo] ? tipo : 'grama', cor: d.cor, cor2: d.cor2, tam: d.tam, sombra: d.sombra, p: '', ver: 1 }
+    return { id: 'v' + Math.random().toString(36).slice(2, 8), tipo: VEG[tipo] ? tipo : 'grama', cor: d.cor, cor2: d.cor2, tam: d.tam, sombra: d.sombra, balanco: 0.18, p: '', ver: 1 }
   }
   function esfera (sub) {
     const tt = (1 + Math.sqrt(5)) / 2
@@ -643,6 +643,7 @@ const TER = (() => {
       const nv = m.p.length / 3
       const p = new Float32Array(cnt * nv * 3)
       const n = new Float32Array(cnt * nv * 3)
+      const uv = new Float32Array(cnt * nv * 2)
       let k = 0
       let o = 0
       while (k < cnt) {
@@ -666,12 +667,13 @@ const TER = (() => {
           n[o] = nx * ca - nz * sa
           n[o + 1] = m.n[q * 3 + 1]
           n[o + 2] = nx * sa + nz * ca
+          uv[(k * nv + q) * 2] = Math.max(0, Math.min(1, py))
           o += 3
           q++
         }
         k++
       }
-      out.push({ p, n, uv: new Float32Array(cnt * nv * 2) })
+      out.push({ p, n, uv })
     }
     return out
   }
@@ -697,7 +699,7 @@ const TER = (() => {
       }
       g.parts.forEach((G, i) => {
         if (!G || !G.raw.p.length) return
-        out.push({ id: e.id + ':veg:' + v.id + ':' + i, x: e.x || 0, y: e.y || 0, z: e.z || 0, rx: e.rx || 0, ry: e.ry || 0, rz: e.rz || 0, sx: e.sx === undefined ? 1 : e.sx, sy: e.sy === undefined ? 1 : e.sy, sz: e.sz === undefined ? 1 : e.sz, active: true, c: { mesh: { shape: 'editavel', geo: G, color: i ? v.cor2 || '#6b4a2f' : v.cor, toon: est === 'cartoon', estilo: est, outline: 0, alpha: 1, suave: 'tudo', sombra: v.sombra !== false, rugoso: 0.8 } } })
+        out.push({ id: e.id + ':veg:' + v.id + ':' + i, x: e.x || 0, y: e.y || 0, z: e.z || 0, rx: e.rx || 0, ry: e.ry || 0, rz: e.rz || 0, sx: e.sx === undefined ? 1 : e.sx, sy: e.sy === undefined ? 1 : e.sy, sz: e.sz === undefined ? 1 : e.sz, active: true, c: { mesh: { shape: 'editavel', geo: G, color: i ? v.cor2 || '#6b4a2f' : v.cor, toon: est === 'cartoon', estilo: est, outline: 0, alpha: 1, suave: 'tudo', sombra: v.sombra !== false, balanco: i && ['arvore', 'pinheiro'].includes(v.tipo) ? 0 : Number(v.balanco) || 0, ventoTerreno: true, rugoso: 0.8 } } })
       })
     }
     return out
