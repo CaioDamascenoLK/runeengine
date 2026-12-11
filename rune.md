@@ -285,6 +285,14 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Windows usa os diálogos COM no modo STA. Linux procura Zenity e KDialog. `RUNE_TESTE_DIALOGO` permite testar o fluxo de arquivo com o launcher em Chromium headless.
 - Rode `python3 build.py --portatil` e `node testes/rodar.js dialogos` no Linux para verificar abrir, salvar como e Ctrl+S.
 
+## Projetos recentes (1.31.1)
+
+- O launcher guarda até 12 itens em `UserConfigDir/RuneEngine/recentes.json`.
+  O editor registra a abertura ou gravação bem-sucedida em `/rune/recentes/registrar`.
+  A rota `/rune/recentes/abrir` libera apenas caminhos registrados que ainda existem.
+- A preferência pra reabrir fica em `LS.get('reabrir-ultimo', false)`.
+  Arquivos abertos pelo sistema têm prioridade sobre essa preferência.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

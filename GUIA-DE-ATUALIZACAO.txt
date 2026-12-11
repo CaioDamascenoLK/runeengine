@@ -1,3 +1,7 @@
+1.31.1 | PROJETOS RECENTES
+A tela inicial do launcher lista os últimos projetos abertos ou salvos.
+A opção de voltar ao último projeto fica na tela inicial.
+
 1.31.0 | PROJETOS NO LAUNCHER
 A abertura e o Salvar como usam o seletor de arquivos do sistema.
 Para salvar como pasta, escolha a pasta que vai receber a nova subpasta.

@@ -151,6 +151,7 @@ function markSaved (msg) {
   document.body.classList.remove('dirty')
   setSaveState('Salvo')
   autosave()
+  hostRegistrarProjeto()
   if (msg) toast(msg, 'ok')
 }
 const HOST = { on: !!(window.RUNE_HOST && window.RUNE_HOST.token), token: window.RUNE_HOST ? window.RUNE_HOST.token : '', id: Math.random().toString(36).slice(2) }
@@ -169,16 +170,47 @@ async function hostGravar (caminho, blob) {
   const r = await hostFetch('/rune/salvar?caminho=' + encodeURIComponent(caminho), { method: 'POST', body: blob })
   if (!r.ok) throw new Error(await r.text())
 }
+function hostProjeto (disk, pasta, P) {
+  const caminho = pasta && pasta.tipo === 'host' ? pasta.caminho : disk
+  if (!HOST.on || !caminho) return null
+  return { caminho, nome: P.name, tipo: pasta ? 'pasta' : 'arquivo' }
+}
+async function hostRecentes (acao = '', item) {
+  const r = await hostFetch('/rune/recentes' + acao, item ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) } : undefined)
+  if (!r.ok) throw new Error((await r.text()).trim())
+  return r.status === 204 ? null : r.json()
+}
+function hostRegistrarProjeto () {
+  const item = hostProjeto(ED.disk, ED.pasta, ED.P)
+  if (item) hostRecentes('/registrar', item).catch(err => console.warn(err.message))
+}
+async function hostAbrirRecente (caminho) {
+  if (!await guardDirty()) return
+  try {
+    const item = await hostRecentes('/abrir', { caminho })
+    await hostOpen(item.caminho, true)
+  } catch (err) {
+    toast(T('Não deu pra abrir') + ': ' + err.message, 'err', 6000)
+  }
+}
 function hostStart () {
   if (!HOST.on) return
   let busy = false
+  let inicio = true
   const tick = async () => {
     if (busy) return
     busy = true
     try {
       const r = await hostFetch('/rune/vivo?id=' + HOST.id)
       const j = await r.json()
-      for (const c of j.abrir || []) await hostOpen(c)
+      const fila = j.abrir || []
+      const reabrir = inicio && !fila.length && !ED.P && LS.get('reabrir-ultimo', false)
+      inicio = false
+      for (const c of fila) await hostOpen(c)
+      if (reabrir) {
+        const recentes = await hostRecentes()
+        if (!ED.P && recentes[0] && !recentes[0].faltando) await hostAbrirRecente(recentes[0].caminho)
+      }
     } catch (err) {
       busy = false
       return

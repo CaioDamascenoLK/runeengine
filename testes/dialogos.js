@@ -14,7 +14,7 @@ async function resposta (u, op) {
 
 async function launcher (dir, escolha, teste) {
   const filho = spawn(path.join(raiz, 'dist', 'RuneEngine-linux'), ['--navegador'], {
-    env: { ...process.env, RUNE_NAVEGADOR: '/bin/true', XDG_DATA_HOME: dir, RUNE_TESTE_DIALOGO: escolha },
+    env: { ...process.env, RUNE_NAVEGADOR: '/bin/true', XDG_DATA_HOME: dir, XDG_CONFIG_HOME: dir, RUNE_TESTE_DIALOGO: escolha },
     stdio: 'inherit'
   })
   const saiu = new Promise(r => filho.once('close', r))
@@ -118,7 +118,11 @@ async function rodar () {
   }
 }
 
-rodar().catch(err => {
-  console.error(err)
-  process.exitCode = 1
-})
+if (require.main === module) {
+  rodar().catch(err => {
+    console.error(err)
+    process.exitCode = 1
+  })
+}
+
+module.exports = { launcher, janela, resposta }

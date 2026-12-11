@@ -1,4 +1,9 @@
-const EN_TXT = `Um arquivo .rune	A .rune file
+const EN_TXT = `Recentes	Recent projects
+Abrir o último projeto ao iniciar	Open the last project at startup
+Tirar dos recentes	Remove from recent projects
+Arquivo não encontrado	File not found
+Não deu pra carregar os recentes.	Could not load recent projects.
+Um arquivo .rune	A .rune file
 Escolher onde criar o projeto	Choose where to create the project
 A escolha de pasta está indisponível.	Folder selection is unavailable.
 Depurar fios	Trace wires
