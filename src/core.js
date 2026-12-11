@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.17'
+  const VERSION = '1.32.18'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -1833,11 +1833,11 @@ const Rune = (() => {
   function cardumeState () {
     return { peixes: [], t: 0, ext: [], susto: null, comida: null }
   }
-  function cardumeStep (e, st, dt, meio) {
+  function cardumeStep (e, st, dt, meio, limite = 200) {
     const c = e.c.cardume
     if (!c) return
     st.t += dt
-    const n = Math.max(0, Math.min(200, Math.round(Number(c.quantidade) || 0)))
+    const n = Math.max(0, Math.min(limite, Math.round(Number(c.quantidade) || 0)))
     const R = Math.max(0.5, Number(c.raio) || 6)
     const V = Math.max(0.05, Number(c.velocidade) || 1.4)
     const cx = e.x || 0
@@ -6954,6 +6954,7 @@ function aoClicar (e) {
       for (const e of this.ents) if (e._alive) this.fire(e, 'sair', {})
       this.alive = false
       this.liberarRigidez()
+      this.liberarCardumesGPU()
       cancelAnimationFrame(this.raf)
       if (this.actx) this.actx.close().catch(() => {})
       this.actx = null
@@ -7843,6 +7844,7 @@ function aoClicar (e) {
       this.cenaDaPagina = false
       this.marcas = new Map()
       this.liberarRigidez()
+      this.liberarCardumesGPU()
       if (this.dlg) this.dlgClose(0, '')
       for (const e of this.ents) {
         if (e._alive) this.fire(e, 'sair', {})
@@ -10526,6 +10528,40 @@ function aoClicar (e) {
       for (const mundo of this.mundosRigidos?.values() || []) mundo.liberar()
       this.mundosRigidos = null
     }
+    liberarCardumesGPU () {
+      for (const cardume of this.cardumesGPU?.values() || []) cardume.liberar()
+      this.cardumesGPU = null
+    }
+    passoCardume (e, dt) {
+      const c = e.c.cardume
+      const st = e._cd || (e._cd = cardumeState())
+      const meio = cardumeMeio(e, this.ents, this.assets)
+      let gpu = this.cardumesGPU?.get(e)
+      const estado = RUNE_WEBGPU.estado
+      const usarGPU = this.r3?.backend === 'webgpu' && estado && c.on !== false && !c.modelo && Number(c.quantidade) > 200
+      if (!usarGPU) {
+        gpu?.liberar()
+        this.cardumesGPU?.delete(e)
+        return cardumeStep(e, st, dt, meio)
+      }
+      if (gpu?.encerrado) return cardumeStep(e, st, dt, meio)
+      cardumeStep(e, st, 0, meio, RUNE_CARDUME_MAX)
+      st.t += dt
+      if (st.susto && st.susto.ate <= st.t) st.susto = null
+      if (st.comida && st.comida.ate <= st.t) st.comida = null
+      try {
+        if (!gpu) {
+          if (!this.cardumesGPU) this.cardumesGPU = new Map()
+          gpu = new RuneCardumeGPU(estado.device)
+          this.cardumesGPU.set(e, gpu)
+        }
+        gpu.passo(e, st, dt, meio)
+      } catch (err) {
+        gpu?.liberar()
+        st.t -= dt
+        cardumeStep(e, st, dt, meio)
+      }
+    }
     passoRigidez (dt) {
       const tem = e => e._alive && e.active !== false && e.c.rigido3d && e.c.rigido3d.on !== false
       if (!this.mundosRigidos && !this.ents.some(tem)) return
@@ -10949,7 +10985,7 @@ function aoClicar (e) {
             partStep(e, e._pt || (e._pt = partState()), dt, three, this.t, meio)
           }
           if (e._alive && e.active !== false && e.c.chuva) chuvaStep(this, e, e._ch || (e._ch = chuvaState()), dt)
-          if (e._alive && e.active !== false && e.c.cardume) cardumeStep(e, e._cd || (e._cd = cardumeState()), dt, cardumeMeio(e, this.ents, this.assets))
+          if (e._alive && e.active !== false && e.c.cardume) this.passoCardume(e, dt)
           if (e._alive && e.active !== false && e.c.clima && is3(this, e)) climaStep(this, e, e._cl || (e._cl = climaState()), dt)
         }
         for (const tw of this.tweens.slice()) {
@@ -10999,7 +11035,11 @@ function aoClicar (e) {
       this.padPressed = {}
       if (this.dead.length) {
         const d = new Set(this.dead)
-        for (const e of this.dead) this.unmountUI(e)
+        for (const e of this.dead) {
+          this.cardumesGPU?.get(e)?.liberar()
+          this.cardumesGPU?.delete(e)
+          this.unmountUI(e)
+        }
         this.ents = this.ents.filter(e => !d.has(e))
         this.dead = []
       }

@@ -542,6 +542,17 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Com LOD adaptativo ativo, adaptadores sem `indirect-first-instance`
   usam o caminho de reserva com os níveis do WebGL2.
 
+## Simulação de cardumes em WebGPU (1.32.18)
+
+- Cardumes com mais de 200 peixes e a malha padrão podem usar a GPU em
+  cenas WebGPU. Um passe distribui os peixes na grade e outro usa as
+  células vizinhas para calcular separação, coesão e alinhamento.
+- O passo considera os limites do lago, obstáculos, sustos e comida. A
+  leitura assíncrona das posições alimenta as instâncias existentes. O
+  runtime mantém o último resultado enquanto a GPU calcula o próximo.
+- O limite é 4.096 peixes no compute e 200 na simulação local. O teste
+  compara um cardume pequeno com o cálculo local e roda 2.048 no compute.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

@@ -4,8 +4,8 @@
 1 24 "app.manifest"
 
 1 VERSIONINFO
-FILEVERSION 1,32,17,0
-PRODUCTVERSION 1,32,17,0
+FILEVERSION 1,32,18,0
+PRODUCTVERSION 1,32,18,0
 FILEFLAGSMASK 0x3f
 FILEFLAGS 0x0
 FILEOS 0x40004
@@ -17,11 +17,11 @@ BEGIN
     BLOCK "041604B0"
     BEGIN
       VALUE "FileDescription", "Instalador da Rune Engine"
-      VALUE "FileVersion", "1.32.17"
+      VALUE "FileVersion", "1.32.18"
       VALUE "InternalName", "RuneEngine-Instalador"
       VALUE "OriginalFilename", "RuneEngine-Instalador.exe"
       VALUE "ProductName", "Rune Engine"
-      VALUE "ProductVersion", "1.32.17"
+      VALUE "ProductVersion", "1.32.18"
     END
   END
   BLOCK "VarFileInfo"
