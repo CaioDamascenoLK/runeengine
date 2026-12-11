@@ -32,7 +32,8 @@ async function launcher (dir, escolha, teste) {
   }
 }
 
-async function janela (browser, teste) {
+async function janela (teste) {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1300, height: 800 } })
   try {
     await page.addInitScript(() => {
@@ -44,7 +45,7 @@ async function janela (browser, teste) {
     await page.waitForSelector('#start.on')
     await teste(page)
   } finally {
-    await page.close()
+    await browser.close()
   }
 }
 
@@ -56,9 +57,8 @@ async function rodar () {
   assert.equal(await resposta('/rune/ping').catch(() => null), null, 'Feche o launcher que já está na porta 47821')
   const dir = await mkdtemp(path.join(tmpdir(), 'rune-dialogos-'))
   const arquivo = path.join(dir, 'Projeto.rune')
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   try {
-    await launcher(dir, arquivo, () => janela(browser, async page => {
+    await launcher(dir, arquivo, () => janela(async page => {
       const token = await page.evaluate(() => RUNE_HOST.token)
       const dialogo = (body, headers = {}) => resposta('/rune/dialogo', { method: 'POST', headers, body: JSON.stringify(body) })
       assert.equal((await dialogo({ tipo: 'salvar' })).status, 403)
@@ -81,7 +81,7 @@ async function rodar () {
       await abriu
       assert.equal(await page.evaluate(() => ED.P.name), 'Nome atualizado')
     }))
-    await launcher(dir, dir, () => janela(browser, async page => {
+    await launcher(dir, dir, () => janela(async page => {
       await page.getByRole('button', { name: /Novo jogo 2D/ }).click()
       await page.keyboard.press('Control+Shift+s')
       await page.locator('.salvar-jeitos .jeito').filter({ hasText: 'Pasta do projeto' }).click()
@@ -104,7 +104,7 @@ async function rodar () {
       assert.equal(await page.evaluate(() => ED.P.name), 'Projeto da pasta')
       if (process.env.RUNE_CAPTURA) await page.screenshot({ path: process.env.RUNE_CAPTURA })
     }))
-    await launcher(dir, '', () => janela(browser, async page => {
+    await launcher(dir, '', () => janela(async page => {
       const abrir = page.getByRole('button', { name: /Abrir projeto/ })
       const resposta = page.waitForResponse(r => r.url().endsWith('/rune/dialogo'))
       await abrir.click()
@@ -113,7 +113,6 @@ async function rodar () {
     }))
     console.log('Diálogos: autorização, abrir, salvar como, Ctrl+S e cancelar conferidos.')
   } finally {
-    await browser.close()
     await rm(dir, { recursive: true, force: true })
   }
 }
