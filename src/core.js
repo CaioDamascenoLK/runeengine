@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.6'
+  const VERSION = '1.32.7'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -4112,6 +4112,7 @@ function aoClicar (e) {
     cardume: { label: 'Cardume', only: '3d', fields: [['on', 'bool', true, 'Nadando'], ['quantidade', 'num', 30, 'Quantos'], ['raio', 'num', 6, 'Raio onde eles nadam'], ['velocidade', 'num', 1.4, 'Velocidade'], ['tamanho', 'num', 0.35, 'Tamanho'], ['cor1', 'color', '#ffb347', 'Cor 1'], ['cor2', 'color', '#7fd4ff', 'Cor 2'], ['brilho', 'range', 0.12, 'Brilho próprio', [0, 1, 0.02]], ['modelo', 'model', '', 'Modelo (vazio = peixe pronto)'], ['profundidade', 'num', 3, 'Profundidade máxima'], ['fugir', 'bool', true, 'Fugir do jogador'], ['distanciaFuga', 'num', 3, 'Distância para fugir'], ['seguirComida', 'bool', false, 'Seguir comida'], ['ondular', 'bool', true, 'Ondular o corpo']] },
     filtroTela: { label: 'Filtro de tela', fields: [['on', 'bool', true, 'Ligado'], ['estilo', 'select', 'vhs', 'Estilo', [['vhs', 'Fita VHS'], ['crt', 'TV de tubo (CRT)'], ['camera', 'Câmera de segurança'], ['velho', 'Filme velho'], ['ps1', 'PS1 (pixels, 15 bits, vértice tremendo)'], ['8bit', '8 bits (poucas cores, pontilhado)'], ['gameboy', 'Game Boy (4 verdes)'], ['pixel', 'Pixelado'], ['personalizado', 'Personalizado']]], ['forca', 'range', 1, 'Força', [0, 1, 0.05]], ['curva', 'range', 0, 'Curvatura da tela', [0, 1.5, 0.05]], ['croma', 'range', 2.6, 'Cores separadas (px)', [0, 10, 0.1]], ['linhas', 'range', 0.22, 'Linhas', [0, 1, 0.01]], ['qtdLinhas', 'num', 0, 'Quantas linhas (0 = automático)'], ['mascara', 'range', 0, 'Grade de fósforo (RGB)', [0, 1, 0.05]], ['ruido', 'range', 0.12, 'Ruído', [0, 1, 0.01]], ['tremer', 'range', 0.6, 'Tremida e faixa de tracking', [0, 3, 0.05]], ['faixa', 'range', 0.6, 'Faixa clara rolando', [0, 2, 0.05]], ['borrao', 'range', 0.65, 'Cor borrada (VHS)', [0, 1, 0.05]], ['sat', 'range', 0.72, 'Cor (0 = preto e branco)', [0, 2, 0.05]], ['tom', 'color', '#fff3e6', 'Tom'], ['contraste', 'range', 1.06, 'Contraste', [0.5, 2, 0.01]], ['brilho', 'range', 1.06, 'Brilho da imagem', [0.3, 2.5, 0.01]], ['vinheta', 'range', 0.35, 'Cantos escuros', [0, 1, 0.05]], ['pisca', 'range', 0.2, 'Piscar', [0, 2, 0.05]], ['pixels', 'num', 0, 'Pixels (altura da imagem em pixels; 0 = normal)'], ['cores', 'num', 0, 'Tons por cor (0 = todos; 32 = PS1; 4 = 8 bits)'], ['paleta', 'select', 'livre', 'Paleta', [['livre', 'Livre'], ['gameboy', 'Game Boy (4 verdes)'], ['cinza', 'Tons de cinza'], ['ambar', 'Monitor âmbar']]], ['pontilhado', 'range', 0, 'Pontilhado (dithering)', [0, 1, 0.05]], ['vertice', 'range', 0, 'Vértices tremendo (PS1, 3D)', [0, 1, 0.05]], ['afim', 'range', 0, 'Textura deformando (PS1, 3D)', [0, 1, 0.05]]] },
     vigia: { label: 'Câmera de vigilância', fields: [['on', 'bool', true, 'Ligada'], ['nome', 'str', '', 'Nome da câmera (vazio usa o nome do objeto)'], ['fov', 'num', 60, 'Campo de visão'], ['largura', 'num', 320, 'Largura do vídeo (px)'], ['altura', 'num', 180, 'Altura do vídeo (px)'], ['fps', 'range', 12, 'Quadros por segundo', [1, 30, 1]], ['giro', 'range', 0, 'Giro automático (graus, 0 = parada)', [0, 180, 1]], ['giroTempo', 'num', 6, 'Tempo de cada ida do giro (segundos)'], ['estatica', 'range', 0.12, 'Estática', [0, 1, 0.01]], ['linhas', 'range', 0.3, 'Linhas de TV', [0, 1, 0.01]], ['tremer', 'range', 0.15, 'Imagem tremendo (VHS)', [0, 1, 0.01]], ['desbotar', 'range', 0.35, 'Cor desbotada', [0, 1, 0.01]], ['brilho', 'range', 1, 'Brilho da imagem', [0.3, 3, 0.05]], ['tom', 'color', '#ffffff', 'Tom da imagem (branco = sem tom)'], ['vinheta', 'range', 0.45, 'Cantos escuros', [0, 1, 0.01]], ['carimbo', 'bool', true, 'Mostrar nome, REC e relógio'], ['apagada', 'bool', false, 'Sem sinal (só estática)']] },
+    rigido3d: { label: 'Corpo rígido 3D', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['tipo', 'select', 'dinamico', 'Tipo', [['dinamico', 'Dinâmico (cai e colide)'], ['fixo', 'Fixo']]], ['forma', 'select', 'caixa', 'Colisor', [['caixa', 'Caixa'], ['esfera', 'Esfera'], ['capsula', 'Cápsula']]], ['massa', 'num', 1, 'Massa'], ['atrito', 'range', 0.6, 'Atrito', [0, 1, 0.05]], ['quique', 'range', 0.05, 'Quique', [0, 1, 0.05]], ['junta', 'select', '', 'Junta', [['', 'Nenhuma'], ['fixa', 'Junta fixa'], ['bola', 'Junta esférica'], ['dobradica', 'Dobradiça']]], ['alvoJunta', 'entity', '', 'Objeto da junta'], ['ancoraX', 'num', 0, 'Âncora X'], ['ancoraY', 'num', 0, 'Âncora Y'], ['ancoraZ', 'num', 0, 'Âncora Z']] },
     body: { label: 'Física', fields: [['kind', 'select', 'dyn', 'Tipo', [['dyn', 'Dinâmico (cai e colide)'], ['static', 'Estático (parede, chão)'], ['trigger', 'Gatilho (só detecta)']]], ['gravity', 'bool', true, 'Gravidade'], ['w', 'num', 0, 'Largura da colisão (0 = auto)'], ['h', 'num', 0, 'Altura da colisão (0 = auto)'], ['d', 'num', 0, 'Profundidade (3D, 0 = auto)'], ['ox', 'num', 0, 'Hitbox: deslocar X'], ['oy', 'num', 0, 'Hitbox: deslocar Y'], ['oz', 'num', 0, 'Hitbox: deslocar Z (3D)'], ['bounce', 'range', 0, 'Quique', [0, 1, 0.05]], ['vx', 'num', 0, 'Velocidade X'], ['vy', 'num', 0, 'Velocidade Y'], ['vz', 'num', 0, 'Velocidade Z']] },
     audio: { label: 'Áudio', fields: [['clip', 'audio', '', 'Som'], ['autoplay', 'bool', true, 'Tocar ao iniciar'], ['loop', 'bool', false, 'Repetir'], ['music', 'bool', false, 'É música (troca suave)'], ['volume', 'range', 1, 'Volume', [0, 1, 0.05]], ['espacial', 'bool', false, 'Só perto da fonte (som no lugar)'], ['alcance', 'num', 0, 'Alcance (0 = automático)'], ['perto', 'num', 0, 'Volume cheio até (0 = automático)']] },
     nave: { label: 'Nave (jogador de tiro)', only: '2d', fields: [['vel', 'num', 126, 'Velocidade'], ['velFoco', 'num', 57, 'Velocidade no foco (Shift)'], ['raio', 'num', 2, 'Raio do ponto que leva dano'], ['tiro', 'select', 'leque', 'Tiro', [['leque', 'Leque (abre com o poder)'], ['reto', 'Reto duplo'], ['nenhum', 'Nenhum (eu faço no script)']]], ['poder', 'num', 1, 'Poder do tiro (1 a 4)'], ['cadencia', 'num', 0.083, 'Tempo entre tiros (s)'], ['velTiro', 'num', 480, 'Velocidade do tiro'], ['dano', 'num', 0.8, 'Dano do tiro'], ['corTiro', 'color', '#ffe066', 'Cor do tiro'], ['imgTiro', 'image', '', 'Imagem do tiro'], ['somTiro', 'audio', '', 'Som do tiro'], ['alfaTiro', 'range', 1, 'Opacidade do tiro', [0.1, 1, 0.05]], ['autoTiro', 'bool', false, 'Atira sozinho (tiro automático)'], ['misseis', 'bool', false, 'Mísseis teleguiados junto do tiro'], ['imgMissil', 'image', '', 'Imagem do míssil'], ['somMissil', 'audio', '', 'Som do míssil'], ['danoMissil', 'num', 2.4, 'Dano do míssil'], ['ponto', 'select', 'foco', 'Mostrar o ponto que leva dano', [['foco', 'Só no foco (Shift)'], ['sempre', 'Sempre'], ['nunca', 'Nunca']]], ['controle', 'bool', true, 'O jogador controla (desligue pra cenas)'], ['topo', 'num', 0, 'Espaço livre no topo (faixa do HUD)'], ['dash', 'bool', true, 'Dash no Espaço'], ['invencivel', 'num', 2.5, 'Invencível depois de levar dano (s)'], ['raspar', 'num', 12, 'Distância que conta como raspar na bala'], ['tela', 'bool', true, 'Não deixa sair da tela']] },
@@ -4123,7 +4124,7 @@ function aoClicar (e) {
     runas: { label: 'Runas', graph: true, fields: [] },
     script: { label: 'Script JS', fields: [['code', 'code', DEFAULT_SCRIPT, 'Código']] }
   }
-  const COMP_ORDER = ['sprite', 'shape', 'text', 'html', 'mesh', 'esqueleto', 'animador', 'light', 'particles', 'chuva', 'liquido', 'mole', 'seguirHTML', 'fps', 'camera', 'vigia', 'ronda', 'sprite3d', 'navegar', 'filtroTela', 'agua', 'cardume', 'clima', 'gerador', 'body', 'movimento', 'audio', 'runas', 'script']
+  const COMP_ORDER = ['sprite', 'shape', 'text', 'html', 'mesh', 'esqueleto', 'animador', 'light', 'particles', 'chuva', 'liquido', 'mole', 'seguirHTML', 'fps', 'camera', 'vigia', 'ronda', 'sprite3d', 'navegar', 'filtroTela', 'agua', 'cardume', 'clima', 'gerador', 'rigido3d', 'body', 'movimento', 'audio', 'runas', 'script']
   function newComp (type) {
     const o = {}
     for (const f of COMP[type].fields) o[f[0]] = f[2]
@@ -6931,6 +6932,7 @@ function aoClicar (e) {
       this.fit()
       this.assets = this.o.assets || new Assets()
       if (!this.o.assets) await this.assets.load(this.P.assets || [])
+      if (this.P.scenes.some(s => s.ents.some(e => e.c.rigido3d))) await RIGIDEZ_RUNE.carregar()
       if (!this.alive) return
       for (const u of this.P.libs || []) await loadLib(u)
       if (!this.alive) return
@@ -6947,6 +6949,7 @@ function aoClicar (e) {
       if (!this.alive) return
       for (const e of this.ents) if (e._alive) this.fire(e, 'sair', {})
       this.alive = false
+      this.liberarRigidez()
       cancelAnimationFrame(this.raf)
       if (this.actx) this.actx.close().catch(() => {})
       this.actx = null
@@ -7835,6 +7838,7 @@ function aoClicar (e) {
       this.telaPagina = !!this.cenaDaPagina
       this.cenaDaPagina = false
       this.marcas = new Map()
+      this.liberarRigidez()
       if (this.dlg) this.dlgClose(0, '')
       for (const e of this.ents) {
         if (e._alive) this.fire(e, 'sair', {})
@@ -10514,6 +10518,36 @@ function aoClicar (e) {
       for (const ax of is3(this, a) ? ['x', 'y', 'z'] : ['x', 'y']) if (A[ax][1] + k <= B[ax][0] || B[ax][1] + k <= A[ax][0]) return false
       return true
     }
+    liberarRigidez () {
+      for (const mundo of this.mundosRigidos?.values() || []) mundo.liberar()
+      this.mundosRigidos = null
+    }
+    passoRigidez (dt) {
+      const tem = e => e._alive && e.active !== false && e.c.rigido3d && e.c.rigido3d.on !== false
+      if (!this.mundosRigidos && !this.ents.some(tem)) return
+      const api = RIGIDEZ_RUNE.api
+      if (!api) {
+        RIGIDEZ_RUNE.carregar()
+        return
+      }
+      if (!this.mundosRigidos) this.mundosRigidos = new Map()
+      for (const [L, mundo] of this.mundosRigidos) {
+        if (!this.layers.includes(L)) {
+          mundo.liberar()
+          this.mundosRigidos.delete(L)
+        }
+      }
+      for (const L of this.layers) {
+        if (!L.is3D) continue
+        const ents = this.ents.filter(e => e._L === L)
+        let mundo = this.mundosRigidos.get(L)
+        if (!mundo && ents.some(tem)) {
+          mundo = new FisicaRigida3D(api, Number(L.scene.gravity ?? 20))
+          this.mundosRigidos.set(L, mundo)
+        }
+        if (mundo) mundo.atualizar(ents, dt)
+      }
+    }
     physics (dt) {
       const now = new Set()
       for (const L of this.layers) this.physicsL(L, dt, now)
@@ -10718,6 +10752,7 @@ function aoClicar (e) {
         }
       }
       for (const e of bodies) {
+        if (L.is3D && e.c.rigido3d && e.c.rigido3d.on !== false) continue
         const b = e.c.body
         if (b && b.kind === 'dyn') {
           if (b.gravity && !e._escada) b.vy = (b.vy || 0) + (L.is3D ? -g : g) * dt
@@ -10890,6 +10925,7 @@ function aoClicar (e) {
         this.modCall('tick', dt)
         this.fpsStep(dt)
         this.physics(dt)
+        this.passoRigidez(dt)
         this.softAll(dt)
         this.liqAll(dt)
         this.animAll(dt)

@@ -1,10 +1,16 @@
-RUNE ENGINE 1.32.6
+RUNE ENGINE 1.32.7
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.7
+- Corpo rígido 3D usa Rapier em WASM. Escolha caixa, esfera ou cápsula e
+  ajuste massa, atrito e quique.
+- O componente permite ligar dois corpos com uma junta fixa, esférica
+  ou dobradiça.
 
 NOVO NA 1.32.6
 - O WebGPU recorta instâncias fora da visão da câmera em blocos grandes
