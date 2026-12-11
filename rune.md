@@ -496,6 +496,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   resolução invalidam a geometria. O terreno continua compartilhando os
   dados com a edição e as colisões da Rune.
 
+## Perfis visuais em WebGPU (1.32.14)
+
+- A cena é desenhada em `rgba16float`. A composição aplica exposição,
+  mapeamento de tons, cor, granulação, vinheta e pixelização e
+  grava o quadro em `rgba8unorm`.
+- O bloom separa os destaques e usa desfoque em duas escalas para formar
+  o halo. A escolha de perfil e os campos são os mesmos do WebGL2.
+- O efeito de posição dos vértices e a projeção afim das texturas do
+  filtro retrô ainda usam WebGL2.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
