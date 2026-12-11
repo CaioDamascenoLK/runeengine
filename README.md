@@ -21,8 +21,6 @@ Precisa de Python 3.
 python3 build.py
 ```
 
-O resultado sai em `dist/rune-engine.html`: é só abrir no navegador.
-
 Para gerar os executáveis, os stubs em Go ficam em `stub/`, `launcher/` e `instalador/`.
 
 ## Estrutura
