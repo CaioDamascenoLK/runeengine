@@ -377,6 +377,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - A resposta transfere os buffers de geometria e colisão. Os buffers de
   entrada ficam com o chamador para preservar modelos e a reserva local.
 
+## Raios em espaço de tela (1.32.3)
+
+- Luz com `raios > 0` entra no passe de desfoque radial. A projeção da fonte e
+  a profundidade da cena limitam a emissão atrás de obstáculos.
+- WebGL2 usa o mapa de profundidade resolvido do pós e gera o brilho em um
+  alvo de um quarto da largura e da altura. O WebGPU compõe o mesmo efeito
+  no alvo opaco quando a cena pode usar esse renderizador.
+- `node testes/raios.js` compara a energia da imagem com e sem obstáculos
+  e com a opção de neblina. O raymarch volumétrico continua pendente.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

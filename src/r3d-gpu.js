@@ -143,6 +143,43 @@ fn sombraSol(w: vec3f, n: vec3f) -> f32 {
 }
 `
 
+const RUNE_WGSL_RAIOS = `
+struct Luzes {
+  fontes: array<vec4f, 8>,
+}
+@group(0) @binding(0) var profundidade: texture_depth_2d;
+@group(0) @binding(1) var<uniform> dados: Luzes;
+@vertex fn tela(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let pontos = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return vec4f(pontos[i], 0, 1);
+}
+@fragment fn raios(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let tam = vec2f(textureDimensions(profundidade));
+  let uv = vec2f(pos.x / tam.x, 1 - pos.y / tam.y);
+  var soma = vec3f(0);
+  for (var i = 0u; i < 4u; i++) {
+    let luz = dados.fontes[i * 2u];
+    if (luz.w <= 0) { break; }
+    let cfg = dados.fontes[i * 2u + 1u];
+    let d = luz.xy - uv;
+    let raio = length(d * vec2f(1.25, 1));
+    let alcance = max(0.0, 1.0 - raio / max(0.12, cfg.a));
+    if (alcance <= 0) { continue; }
+    var acum = 0.0;
+    for (var k = 0u; k < 24u; k++) {
+      let t = (f32(k) + 0.5) / 24.0;
+      let p = uv + d * t;
+      let dentro = select(0.0, 1.0, all(p >= vec2f(0)) && all(p <= vec2f(1)));
+      let pixel = vec2i(clamp(vec2f(p.x, 1 - p.y) * tam, vec2f(0), tam - 1));
+      let z = textureLoad(profundidade, pixel, 0);
+      acum += smoothstep(luz.z - 0.00025, luz.z + 0.00003, z) * dentro * mix(0.55, 1, t);
+    }
+    soma += cfg.rgb * acum * (1.0 / 24.0) * alcance * alcance * luz.w;
+  }
+  return vec4f(soma, 0);
+}
+`
+
 class RuneRendererGPU {
   static compativel (r, o) {
     if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || o.clima || o.agua || o.chuva ||
@@ -192,7 +229,7 @@ class RuneRendererGPU {
     this.alvo = {
       w, h, linha,
       cor: this.d.createTexture({ size: [w, h], format: this.estado.formato, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }),
-      prof: this.d.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT }),
+      prof: this.d.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
       leitura: this.d.createBuffer({ size: linha * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
       pixels: new Uint8Array(w * h * 4)
     }
@@ -336,12 +373,38 @@ class RuneRendererGPU {
     return true
   }
 
+  raios (cmd, alvo, dados) {
+    if (!this.raiosPipeline) {
+      const shader = this.d.createShaderModule({ code: RUNE_WGSL_RAIOS })
+      this.raiosPipeline = this.d.createRenderPipeline({
+        layout: 'auto',
+        vertex: { module: shader, entryPoint: 'tela' },
+        fragment: { module: shader, entryPoint: 'raios', targets: [{ format: this.estado.formato, blend: {
+          color: { srcFactor: 'one', dstFactor: 'one' },
+          alpha: { srcFactor: 'zero', dstFactor: 'one' }
+        } }] }
+      })
+      this.raiosBuffer = this.d.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    }
+    if (!alvo.raiosBind) alvo.raiosBind = this.d.createBindGroup({
+      layout: this.raiosPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: alvo.prof.createView() }, { binding: 1, resource: { buffer: this.raiosBuffer } }]
+    })
+    this.d.queue.writeBuffer(this.raiosBuffer, 0, dados)
+    const passe = cmd.beginRenderPass({ colorAttachments: [{ view: alvo.cor.createView(), loadOp: 'load', storeOp: 'store' }] })
+    passe.setPipeline(this.raiosPipeline)
+    passe.setBindGroup(0, alvo.raiosBind)
+    passe.draw(3)
+    passe.end()
+  }
+
   enviar (o, w, h) {
     const alvo = this.alvo
     const C = this.r.camera(o.cam, o.vw || w, o.vh || h)
     const lotes = this.lotes(o)
     this.grupos(lotes)
     const sombras = this.luzes(o, C, lotes)
+    const raios = R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
     const sombra = cmd.beginRenderPass({
       colorAttachments: [],
@@ -360,7 +423,7 @@ class RuneRendererGPU {
     const bg = R3D.hex(o.scene.bg)
     const opacos = cmd.beginRenderPass({
       colorAttachments: [{ view: alvo.cor.createView(), clearValue: [...bg, 1], loadOp: 'clear', storeOp: 'store' }],
-      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' }
+      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: raios.n ? 'store' : 'discard' }
     })
     opacos.setPipeline(this.estado.opacos)
     opacos.setBindGroup(0, this.grupo)
@@ -371,6 +434,7 @@ class RuneRendererGPU {
       opacos.draw(l.g.count, l.ents.length, 0, l.inicio)
     }
     opacos.end()
+    if (raios.n) this.raios(cmd, alvo, raios.dados)
     cmd.copyTextureToBuffer({ texture: alvo.cor }, { buffer: alvo.leitura, bytesPerRow: alvo.linha }, [w, h])
     this.d.queue.submit([cmd.finish()])
     this.pendente = alvo.leitura.mapAsync(GPUMapMode.READ).then(() => {
@@ -441,6 +505,7 @@ class RuneRendererGPU {
     this.soltarAlvo()
     this.cenaBuffer.destroy()
     this.sombra.destroy()
+    if (this.raiosBuffer) this.raiosBuffer.destroy()
     if (this.instBuffer) this.instBuffer.destroy()
     for (const g of this.geos.values()) {
       g.p.destroy()

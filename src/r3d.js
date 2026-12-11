@@ -1394,6 +1394,37 @@ void main() {
     const ry = (e.ry || 0) * Math.PI / 180
     return [-Math.sin(ry) * Math.cos(rx), Math.sin(rx), -Math.cos(ry) * Math.cos(rx)]
   }
+  function luzTemRaios (e, o) {
+    const l = e.c.light
+    return l && Number(l.raios) > 0 && e.active !== false && !e.hide &&
+      (!l.raiosNeblina || Number(o.scene.fog) > 0.001) && (!l.acendeNoite || (o.noite ?? 1) > 0.02)
+  }
+  function raiosNaTela (o, C) {
+    const dados = new Float32Array(32)
+    if (o.transparent) return { dados, n: 0 }
+    const vp = M.mul(C.P, C.V)
+    let n = 0
+    for (const e of o.ents) {
+      if (!luzTemRaios(e, o)) continue
+      const l = e.c.light
+      const dir = lightDir(e, o.ents)
+      const p = l.tipo === 'sol' ? C.eye.map((v, i) => v - dir[i] * 200) : [e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0]
+      const q = M.xf(vp, p[0], p[1], p[2], 1)
+      if (q[3] <= 0.05) continue
+      const u = q[0] / q[3] * 0.5 + 0.5
+      const v = q[1] / q[3] * 0.5 + 0.5
+      if (u < -0.5 || u > 1.5 || v < -0.5 || v > 1.5) continue
+      const z = l.tipo === 'sol' ? 0.9999 : Math.max(0, Math.min(0.9999, q[2] / q[3] * 0.5 + 0.5))
+      const cor = hex(l.raiosCor || l.color || '#ffe6af')
+      const dens = Math.max(0.1, Math.min(1.5, Number(l.raiosDensidade) || 0.7))
+      const dec = Math.max(0.05, Math.min(1, Number(l.raiosDecaimento) || 0.85))
+      const forca = Math.min(3, Number(l.raios))
+      dados.set([u, v, z, forca * dens, ...cor.map(x => x * dec), dens], n * 8)
+      n++
+      if (n === 4) break
+    }
+    return { dados, n }
+  }
   const SVS = `attribute vec3 aP;
 attribute vec2 aU;
 uniform mat4 uM;
@@ -3304,6 +3335,35 @@ void main() {
   }
   o = vec4(c, 1.0);
 }`
+  const PPRFS = `#version 300 es
+precision highp float;
+in vec2 vU;
+uniform sampler2D profundidade;
+uniform vec4 fontes[8];
+uniform int quantidade;
+out vec4 cor;
+void main() {
+  vec3 soma = vec3(0);
+  for (int i = 0; i < 4; i++) {
+    if (i >= quantidade) break;
+    vec4 luz = fontes[i * 2];
+    vec4 cfg = fontes[i * 2 + 1];
+    vec2 d = luz.xy - vU;
+    float r = length(d * vec2(1.25, 1.0));
+    float anel = max(0.0, 1.0 - r / max(0.12, cfg.a));
+    if (anel <= 0.0) continue;
+    float acum = 0.0;
+    for (int k = 0; k < 24; k++) {
+      float t = (float(k) + 0.5) / 24.0;
+      vec2 p = vU + d * t;
+      float dentro = step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
+      float visible = smoothstep(luz.z - 0.00025, luz.z + 0.00003, texture(profundidade, p).r);
+      acum += visible * dentro * mix(0.55, 1.0, t);
+    }
+    soma += cfg.rgb * acum * (1.0 / 24.0) * anel * anel * luz.w;
+  }
+  cor = vec4(soma, 1);
+}`
   const PPFS = `#version 300 es
 precision highp float;
 in vec2 vU;
@@ -3311,6 +3371,8 @@ uniform sampler2D uCor;
 uniform sampler2D uB1;
 uniform sampler2D uB2;
 uniform sampler2D uProf;
+uniform sampler2D uRaios;
+uniform float uTemRaios;
 uniform vec2 uRes;
 uniform vec4 uTom;
 uniform vec4 uGrade;
@@ -3375,6 +3437,7 @@ void main() {
     vec3 m = texture(uCor, uv + vec2(px.x, 0.0)).rgb + texture(uCor, uv - vec2(px.x, 0.0)).rgb + texture(uCor, uv + vec2(0.0, px.y)).rgb + texture(uCor, uv - vec2(0.0, px.y)).rgb;
     c = max(c + (c - m * 0.25) * uFx.w * 1.6, 0.0);
   }
+  if (uTemRaios > 0.5) c += texture(uRaios, uv).rgb;
   c *= uTom.x;
   c += (texture(uB1, uv).rgb + texture(uB2, uv).rgb * uTom.w) * uTom.z;
   c = tom(c);
@@ -4726,7 +4789,8 @@ void main() {
       const gl = this.gl
       const w = this.cv.width
       const h = this.cv.height
-      const pf = o.transparent ? null : perfilDe(o.scene)
+      const podeRaios = !o.transparent && o.ents.some(e => luzTemRaios(e, o))
+      const pf = o.transparent ? null : perfilDe(o.scene) || (podeRaios ? PERFIS.nenhum : null)
       const usaPost = !!pf && this.v2 && o.post !== false && this.postAlvos(w, h)
       this.fbAlvo = usaPost ? (this.pp.ms || this.pp.rf) : null
       this.perfil = pf
@@ -4922,7 +4986,7 @@ void main() {
         gl.uniformMatrix4fv(L.uP, false, C.P)
       }
       this.perfilAtivo?.marca('pos')
-      if (usaPost) this.post(o, pf)
+      if (usaPost) this.post(o, pf, podeRaios ? raiosNaTela(o, C) : null)
       else this.bloom(o, pf)
       this.fbAlvo = null
       this.perfilAtivo?.marca('guias')
@@ -5260,6 +5324,8 @@ void main() {
       P.c = [tex(cw, ch, fmt, gl.RGBA, tipo, gl.LINEAR), tex(cw, ch, fmt, gl.RGBA, tipo, gl.LINEAR)]
       P.bf = P.b.map(t => fb(t))
       P.cf = P.c.map(t => fb(t))
+      P.raios = tex(bw, bh, fmt, gl.RGBA, tipo, gl.LINEAR)
+      P.raiosFB = fb(P.raios)
       P.bw = bw
       P.bh = bh
       P.cw = cw
@@ -5277,7 +5343,7 @@ void main() {
         this.ppC = this.program(PPVS, PPFS)
         this.ppL = { aPb: gl.getAttribLocation(this.ppB, 'aP'), aPc: gl.getAttribLocation(this.ppC, 'aP') }
         for (const u of ['uT', 'uPx', 'uDir', 'uMode', 'uThr']) this.ppL['b' + u] = gl.getUniformLocation(this.ppB, u)
-        for (const u of ['uCor', 'uB1', 'uB2', 'uProf', 'uRes', 'uTom', 'uGrade', 'uFx', 'uPix', 'uCorS', 'uCorL']) this.ppL[u] = gl.getUniformLocation(this.ppC, u)
+        for (const u of ['uCor', 'uB1', 'uB2', 'uProf', 'uRaios', 'uTemRaios', 'uRes', 'uTom', 'uGrade', 'uFx', 'uPix', 'uCorS', 'uCorL']) this.ppL[u] = gl.getUniformLocation(this.ppC, u)
         if (!this.skyB) {
           this.skyB = gl.createBuffer()
           gl.bindBuffer(gl.ARRAY_BUFFER, this.skyB)
@@ -5286,7 +5352,30 @@ void main() {
       }
       return true
     }
-    post (o, pf) {
+    postRaios (P, dados) {
+      const gl = this.gl
+      if (!this.ppRaios) {
+        const prog = this.program(PPVS, PPRFS)
+        this.ppRaios = {
+          prog, pos: gl.getAttribLocation(prog, 'aP'), prof: gl.getUniformLocation(prog, 'profundidade'),
+          fontes: gl.getUniformLocation(prog, 'fontes[0]'), qtd: gl.getUniformLocation(prog, 'quantidade')
+        }
+      }
+      const R = this.ppRaios
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.raiosFB)
+      gl.viewport(0, 0, P.bw, P.bh)
+      gl.useProgram(R.prog)
+      gl.enableVertexAttribArray(R.pos)
+      gl.vertexAttribPointer(R.pos, 2, gl.FLOAT, false, 0, 0)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, P.prof)
+      gl.uniform1i(R.prof, 0)
+      gl.uniform4fv(R.fontes, dados.dados)
+      gl.uniform1i(R.qtd, dados.n)
+      this.desenhaArrays(gl.TRIANGLES, 0, 3)
+      gl.disableVertexAttribArray(R.pos)
+    }
+    post (o, pf, raios) {
       const gl = this.gl
       const P = this.pp
       const Q = this.ppL
@@ -5307,6 +5396,7 @@ void main() {
       gl.depthMask(false)
       gl.disable(gl.BLEND)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.skyB)
+      if (raios?.n) this.postRaios(P, raios)
       const amt = cl(pf.bloom, 0, 4, 0)
       gl.activeTexture(gl.TEXTURE0)
       if (amt > 0) {
@@ -5350,6 +5440,8 @@ void main() {
       un(Q.uB1, P.b[0], 1)
       un(Q.uB2, P.c[0], 2)
       un(Q.uProf, P.prof, 3)
+      un(Q.uRaios, P.raios, 4)
+      gl.uniform1f(Q.uTemRaios, raios?.n ? 1 : 0)
       const cs = hex(pf.corSombras || '#808080')
       const cL = hex(pf.corLuzes || '#808080')
       gl.uniform2f(Q.uRes, w, h)
@@ -6246,5 +6338,5 @@ void main() {
       return [(c[0] / c[3] * 0.5 + 0.5) * w, (1 - (c[1] / c[3] * 0.5 + 0.5)) * h]
     }
   }
-  return { PERFIS, perfilDe, metricasQuadros, opc: R3D_OPC, M, GEO, SK, GL, SKY, parseGLB, matNames, estica, parseOBJ, Renderer, hex, lightDir, fazSombra, R3F, polyNormal, primGeo, sharpEdges, bevelGeo, cleanGeo, polyGeo }
+  return { PERFIS, perfilDe, metricasQuadros, opc: R3D_OPC, M, GEO, SK, GL, SKY, parseGLB, matNames, estica, parseOBJ, Renderer, hex, lightDir, fazSombra, raiosNaTela, R3F, polyNormal, primGeo, sharpEdges, bevelGeo, cleanGeo, polyGeo }
 })()
