@@ -506,6 +506,17 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - O efeito de posição dos vértices e a projeção afim das texturas do
   filtro retrô ainda usam WebGL2.
 
+## Partículas 3D em WebGPU (1.32.15)
+
+- A engine usa uma instância por partícula. O shader orienta as pétalas e
+  folhas, expande as luzes, verifica o feixe da poeira e desenha anéis na
+  superfície. As partículas luminosas passam pelo bloom do perfil visual.
+- A partir de 256 partículas aditivas, o compute shader compacta as
+  instâncias dentro do frustum e escreve a contagem para desenho indireto.
+  As partículas com mistura normal mantêm a ordenação por profundidade.
+- Emissão, gravidade, colisão e eventos continuam no runtime, com o mesmo
+  estado em WebGL2 e WebGPU.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

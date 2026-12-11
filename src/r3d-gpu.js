@@ -167,7 +167,7 @@ fn escolher(@builtin(global_invocation_id) id: vec3u) {
 }
 `
 
-const RUNE_WGSL_OPACO = `
+const RUNE_WGSL_CENA = `
 struct Luz {
   posAlcance: vec4f,
   cor: vec4f,
@@ -185,6 +185,10 @@ struct Cena {
   corNeblina: vec4f,
   vento: vec4f,
 }
+`
+
+const RUNE_WGSL_OPACO = `
+${RUNE_WGSL_CENA}
 ${RUNE_WGSL_INSTANCIA}
 struct Fragmento {
   @builtin(position) pos: vec4f,
@@ -516,7 +520,7 @@ class RuneRendererGPU {
   static compativel (r, o) {
     const ceu = o.clima?.cena.ceu || o.scene.ceu || 'cor'
     if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || o.agua || o.chuva ||
-      o.parts?.length || o.liq?.length || (o.skins && o.skins.size !== 0) ||
+      (o.parts?.length && typeof o.look !== 'function') || o.liq?.length || (o.skins && o.skins.size !== 0) ||
       o.scene.lodAdaptativo || o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
     if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe)) return false
     let solares = 0
@@ -895,6 +899,7 @@ class RuneRendererGPU {
     dados.set([-Math.cos(pit) * Math.sin(yaw), -Math.sin(pit), -Math.cos(pit) * Math.cos(yaw)], 40)
     const dist = e => Math.hypot(e.x - C.eye[0], e.y - C.eye[1], e.z - C.eye[2])
     const ent = o.ents.filter(e => e.c.light && !e.hide && e.active !== false).sort((a, b) => (b.c.light.tipo === 'sol') - (a.c.light.tipo === 'sol') || dist(a) - dist(b)).slice(0, 8)
+    if (ent.length < 8 && o.parts?.length) ent.push(...this.r.luzesVagalume(o, 8 - ent.length))
     const solClima = o.ents.find(e => e.c.light?.tipo === 'sol' && !e.hide && e.active !== false)
     let solVp = null
     ent.forEach((e, i) => {
@@ -905,7 +910,8 @@ class RuneRendererGPU {
       const sombras = direcional && R3D.fazSombra(e)
       const j = 44 + i * 16
       const cor = (cl?.cor || R3D.hex(l.color)).map(c => c * (l.power ?? 1) * (cl?.forca ?? 1))
-      dados.set([e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8, ...cor, sombras ? (l.forcaSombra ?? 1) * (cl?.sombra ?? 1) : 0, ...dir, direcional ? 2 : l.tipo === 'cone' ? 1 : 0, ...this.cone(l)], j)
+      const feixe = R3D.luzTemRaios(e, o) ? Math.min(1, Number(l.raios)) : l.tipo === 'cone' && Number(l.feixe) > 0 ? 1 : 0
+      dados.set([e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8, ...cor, sombras ? (l.forcaSombra ?? 1) * (cl?.sombra ?? 1) : 0, ...dir, direcional ? 2 : l.tipo === 'cone' ? 1 : 0, ...this.cone(l), feixe], j)
       if (sombras) solVp = this.cameraSombra(dir, lotes)
     })
     if (solVp) dados.set(solVp, 16)
@@ -1081,6 +1087,11 @@ class RuneRendererGPU {
     const raios = volume ? null : R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
     if (recorte) this.recortar(cmd, lotesOpacos, C)
+    const usaParticulas = !!o.parts?.length
+    if (usaParticulas) {
+      if (!this.particulas) this.particulas = new RuneParticulasGPU(this.estado, this.cenaBuffer)
+      this.particulas.preparar(cmd, o, C)
+    }
     const sombra = cmd.beginRenderPass({
       colorAttachments: [],
       depthStencilAttachment: { view: this.sombraView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' }
@@ -1124,6 +1135,7 @@ class RuneRendererGPU {
       if (recorte && !l.misturar) opacos.drawIndirect(this.comandos, i * 16)
       else opacos.draw(l.g.count, l.ents.length, 0, l.inicio)
     }
+    if (usaParticulas) this.particulas.desenhar(opacos)
     opacos.end()
     if (volume) this.raios(cmd, alvo, volume, true)
     else if (raios.n) this.raios(cmd, alvo, raios.dados, false)
@@ -1199,6 +1211,7 @@ class RuneRendererGPU {
     this.sombra.destroy()
     this.branco.destroy()
     this.pos.liberar()
+    this.particulas?.liberar()
     this.semTerreno.destroy()
     for (const g of this.terrenos.values()) this.soltarTerreno(g)
     this.terrenos.clear()
