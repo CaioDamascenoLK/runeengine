@@ -487,6 +487,15 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - A ondulação de cauda está disponível para malhas compatíveis. A água e
   o contorno dos peixes no cardume padrão ainda exigem WebGL2.
 
+## Terreno texturizado em WebGPU (1.32.13)
+
+- A geometria usa as alturas e normais do arquivo de terreno. O mapa de
+  pesos usa as três camadas pintadas e as mistura com a cor e a textura
+  da camada de base, respeitando as escalas por camada.
+- Alterações de pintura atualizam os pesos na GPU. Mudanças de altura ou
+  resolução invalidam a geometria. O terreno continua compartilhando os
+  dados com a edição e as colisões da Rune.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
