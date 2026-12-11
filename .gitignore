@@ -7,3 +7,6 @@ exemplos/
 __pycache__/
 *.pyc
 .DS_Store
+instalador/carga/
+dist/
+build/

@@ -1,0 +1,42 @@
+# Compila a Rune e, quando a versão do src/core.js ainda não tem release, publica os downloads.
+name: Lançar versão
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lancar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(grep -oP "const VERSION = '\K[^']+" src/core.js)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V já existe."; else echo "nova=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Compilar (Windows, instalador, Linux e portátil)
+        if: steps.v.outputs.nova == '1'
+        run: python3 build.py --portatil
+      - name: Publicar
+        if: steps.v.outputs.nova == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          awk -v v="NOVO NA $V" '$0==v{p=1;print "Novo na " substr($0,9);next} p&&/^NOVO NA /{exit} p' LEIA-ME.txt > notas.txt
+          printf '\nDownloads\n- RuneEngine-Instalador.exe: instalador para Windows\n- RuneEngine.exe: Windows sem instalar\n- RuneEngine-%s-linux.tar.gz: Linux (tem instalar.sh dentro)\n- rune-engine.html: abre direto no navegador\n- RuneEngine-%s-portatil.zip: tudo junto, com o código-fonte\n' "$V" "$V" >> notas.txt
+          gh release create "v$V" --title "Rune Engine $V" --notes-file notas.txt \
+            dist/RuneEngine-Instalador.exe dist/RuneEngine.exe "dist/RuneEngine-$V-linux.tar.gz" dist/rune-engine.html "dist/RuneEngine-$V-portatil.zip"
