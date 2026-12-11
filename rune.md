@@ -367,6 +367,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - `uPeixe` aplica a ondulação na malha padrão no WebGL. A participação da
   malha no lote de instâncias considera o estado da ondulação.
 
+## Workers para modelos e colisores (1.32.2)
+
+- `rune-worker.js` monta um Worker a partir do mesmo runtime embutido no
+  editor e no jogo exportado. OBJ e GLB acima de 256 KiB usam o Worker.
+  A importação GLB também usa o mesmo caminho na montagem da prévia.
+- Os colisores pesados usam o mesmo construtor de malha no Worker ou, se
+  ele estiver indisponível, o gerador que cede tempo entre lotes.
+- A resposta transfere os buffers de geometria e colisão. Os buffers de
+  entrada ficam com o chamador para preservar modelos e a reserva local.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
