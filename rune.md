@@ -399,6 +399,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - As cenas com essas partículas usam a reserva WebGL2 enquanto o passe
   de partículas do WebGPU estiver em migração.
 
+## Jardim Noturno (1.32.5)
+
+- A amostra fica em `sample-jardim.js` e entra em `SAMPLES`. Construção
+  com terreno, vegetação e formas da Rune, usando semente fixa.
+- A cena usa lanternas, raios, neblina, vento, os quatro presets naturais,
+  cardume, céu com nuvens e reflexo no lago. WASD anda, clique assusta
+  as carpas e F joga ração.
+- Atualmente o Jardim roda pelo WebGL2. O passe WebGPU de malhas opacas
+  usa a reserva para água, clima, partículas e os efeitos do Jardim.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

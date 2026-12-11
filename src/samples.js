@@ -149,6 +149,7 @@ const ART = {
 }
 
 const SAMPLES = [
+  AMOSTRA_JARDIM,
   {
     id: 'casinhas',
     name: 'Casinhas do Rei',
