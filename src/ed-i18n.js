@@ -1,4 +1,18 @@
-const EN_TXT = `Jardim Noturno	Night Garden
+const EN_TXT = `Corpo rígido 3D	3D rigid body
+Fixo	Fixed
+Colisor	Collider
+Cápsula	Capsule
+Massa	Mass
+Quique	Bounce
+Junta	Joint
+Junta fixa	Fixed joint
+Junta esférica	Ball joint
+Dobradiça	Hinge
+Objeto da junta	Joint target
+Âncora X	Anchor X
+Âncora Y	Anchor Y
+Âncora Z	Anchor Z
+Jardim Noturno	Night Garden
 Passeie entre lanternas, pétalas e vaga-lumes. As carpas fogem ao clicar na água.	Walk among lanterns, petals and fireflies. Click the water to startle the carp.
 Vaga-lumes	Fireflies
 Pétalas caindo	Falling petals

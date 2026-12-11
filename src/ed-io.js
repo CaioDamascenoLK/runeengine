@@ -639,6 +639,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
 <div id="rune-game"></div>
 ${P.portao === false ? '' : `<div id="rune-gate"><div><b>${name}</b><span>▶ ${T('Jogar')}</span><small>${T('feito na Rune Engine')}</small></div></div>
 `}<script type="application/json" id="rune-project">${json}<\/script>
+<script type="text/plain" id="rune-rapier">${$('#rune-rapier')?.textContent || ''}<\/script>
 <script>${aotSource(P)}<\/script>
 <script>${runtimeText()}<\/script>
 <script>Rune.boot()<\/script>

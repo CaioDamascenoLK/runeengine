@@ -23,7 +23,7 @@ STUB = AQUI / 'stub'
 LAUNCHER = AQUI / 'launcher'
 INST = AQUI / 'instalador'
 EXEMPLOS = AQUI / 'exemplos'
-RUNTIME = ['r3d.js', 'r3d-gpu.js', 'terreno.js', 'core.js', 'rune-worker.js']
+RUNTIME = ['r3d.js', 'r3d-gpu.js', 'terreno.js', 'rigidez3d.js', 'core.js', 'rune-worker.js']
 EDITOR = ['ed-i18n.js', 'ed-base.js', 'ed-view.js', 'ed-mesh.js', 'ed-sculpt.js', 'ed-terreno.js', 'ed-paint.js', 'ed-osso.js', 'ed-sfx.js', 'ed-ui.js', 'ed-panels.js', 'ed-grupos.js', 'ed-comp.js', 'ed-hud.js', 'ed-anim.js', 'ed-cmd.js', 'ed-telas.js', 'ed-app.js', 'ed-graph.js', 'ed-frases.js', 'ed-code.js', 'ed-atelie.js', 'ed-io.js', 'ed-pasta.js', 'ed-import.js', 'ed-imagens.js', 'ed-fbx.js', 'ed-mdl.js', 'ed-modelo.js', 'cs-jogo.js', 'ed-goldsrc.js', 'sample-jardim.js', 'samples.js', 'ed-gera.js', 'ed-glb.js', 'ed-bench.js', 'ed-boot.js']
 PESOS = {'Regular': 400, 'Medium': 500, 'SemiBold': 600, 'Bold': 700, 'ExtraBold': 800}
 
@@ -148,7 +148,9 @@ def montar(com_stub=True):
     for t in (runtime, editor, pre):
         if '</script' in t.lower() or '<!--' in t:
             sys.exit('Texto proibido dentro de <script>')
+    rapier = b64(AQUI / 'vendor' / 'rapier3d-compat-0.19.3.mjs.gz')
     corpo = (html.rstrip() + '\n'
+             + f'<script type="text/plain" id="rune-rapier">{rapier}</script>\n'
              + f'<script id="rune-runtime">\n{runtime}\n</script>\n'
              + f'<script type="text/plain" id="rune-stub">{stub_b64}</script>\n'
              + f'<script type="text/plain" id="rune-stub-linux">{stub_lin}</script>\n'
@@ -217,7 +219,7 @@ if __name__ == '__main__':
             for f in ('LEIA-ME.txt', 'GUIA-DE-ATUALIZACAO.txt', 'rune.md', 'build.py', 'logo-src.png'):
                 if (AQUI / f).exists():
                     z.write(AQUI / f, f'{nome}/{f}')
-            for pasta in ('src', 'art', 'stub', 'tools', 'launcher', 'instalador', 'linux', 'exemplos', 'testes'):
+            for pasta in ('src', 'art', 'stub', 'tools', 'launcher', 'instalador', 'linux', 'exemplos', 'testes', 'vendor', 'LICENSES'):
                 for p in sorted((AQUI / pasta).rglob('*')) if (AQUI / pasta).exists() else []:
                     rel = p.relative_to(AQUI).as_posix()
                     if p.is_file() and not fora.search(rel):

@@ -418,6 +418,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Dispositivos sem desenho indireto continuam no desenho direto. O teste
   lê o número de instâncias desenhadas e compara a imagem com o passe direto.
 
+## Física rígida 3D em WASM (1.32.7)
+
+- A versão 0.19.3 de Rapier está em `vendor/`, com licença Apache 2.0 em
+  `LICENSES/`. O editor e o jogo exportado embutem o mesmo módulo com WASM.
+- `rigido3d` ativa um mundo separado por camada, com passos fixos de 1/60 s.
+  Reaproveita planos, caixas e esferas já marcadas como sólidas como
+  obstáculos fixos. Instâncias sem o componente continuam na física da Rune.
+- As juntas ligam objetos por nome. A âncora fica no espaço local do corpo.
+  A dobradiça usa o eixo Y local. Nesta etapa, use corpos na raiz da cena.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
