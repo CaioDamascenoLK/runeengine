@@ -1,10 +1,15 @@
-RUNE ENGINE 1.32.8
+RUNE ENGINE 1.32.9
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.9
+- O Inspetor gera relevo do terreno em segundo plano, com Ctrl+Z para desfazer.
+- A busca de rotas em grades 3D grandes roda em segundo plano. No launcher,
+  a grade pode ser compartilhada com o Worker quando o navegador permite.
 
 NOVO NA 1.32.8
 - Adicione Shader a uma malha no Inspetor para editar os materiais em

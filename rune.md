@@ -441,6 +441,18 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   é branca. Materiais com textura usam GLSL no WebGL2, que fornece a
   amostra real. A folhagem usa o balanço de vértices do preset.
 
+## Relevo e navegação em Worker (1.32.9)
+
+- O Inspetor gera relevo no Worker, com os mesmos tipos e sementes. O
+  resultado só é aplicado se o relevo inicial continuar válido. Desfazer
+  registra o terreno imediatamente antes da aplicação.
+- O componente Navegação 3D calcula rotas no Worker a partir de 16.384
+  células. A grade usa `SharedArrayBuffer` quando há isolamento de origem.
+  Chamadas síncronas às Runas e à API de caminho mantêm seu contrato.
+- O launcher envia COOP `same-origin` e COEP `require-corp` no HTML do editor.
+  Mídia externa deve permitir CORS ou uso entre origens. Arquivos do projeto
+  são atendidos pelo próprio launcher.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.8'
+  const VERSION = '1.32.9'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -2731,6 +2731,7 @@ const Rune = (() => {
     if (e.c.mesh || e.c.body) return hitBox(e, true, assets).y[0]
     return e.y || 0
   }
+  const NAV_WORKER_MIN = 16384
   function navGrade (ents, assets, y0, raio, cel, extra) {
     const obs = []
     for (const e of ents) {
@@ -2770,7 +2771,9 @@ const Rune = (() => {
     while ((x1 - x0) / c * ((z1 - z0) / c) > 1200000) c *= 1.25
     const nx = Math.max(2, Math.ceil((x1 - x0) / c))
     const nz = Math.max(2, Math.ceil((z1 - z0) / c))
-    const bl = new Uint8Array(nx * nz)
+    const n = nx * nz
+    const compartilha = n >= NAV_WORKER_MIN && globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
+    const bl = new Uint8Array(compartilha ? new SharedArrayBuffer(n) : n)
     const r = Math.max(0, raio || 0)
     for (const b of obs) {
       const i0 = Math.max(0, Math.floor((b.x0 - r - x0) / c))
@@ -11383,11 +11386,32 @@ function aoClicar (e) {
         b.vz = 0
       }
     }
+    navTrajeto (e, st, g, destino) {
+      const origem = [e.x || 0, e.z || 0]
+      const p = st.pedido
+      if (p && !p.pronto) return
+      const recente = p && p.grade === g && Math.hypot(p.destino[0] - destino[0], p.destino[1] - destino[1]) <= 1 && Math.hypot(p.origem[0] - origem[0], p.origem[1] - origem[1]) <= 1
+      if (!recente && g.bl.length >= NAV_WORKER_MIN && RUNE_TAREFAS.iniciar()) {
+        const pedido = { grade: g, origem, destino: destino.slice(), pronto: false, path: null }
+        st.pedido = pedido
+        RUNE_TAREFAS.executar('navegacao', [g, origem, pedido.destino]).catch(() => navAchar(g, origem, pedido.destino)).then(path => {
+          pedido.path = path
+          pedido.pronto = true
+        })
+        return
+      }
+      st.pedido = null
+      st.grade = g
+      st.path = recente ? p.path : navAchar(g, origem, destino)
+      st.i = 1
+      st.sem = !st.path
+    }
     navStep (e, dt) {
       const c = e.c.navegar
       const st = e._nv || (e._nv = navState())
       if (!st.origem) st.origem = [e.x || 0, e.z || 0]
       if (c.on === false || (c.modo || 'seguir') === 'parado') {
+        st.pedido = null
         this.navPara(e)
         return
       }
@@ -11450,12 +11474,14 @@ function aoClicar (e) {
         parar = alvoE ? Math.max(0.15, Number(c.parar) || 1.2) : 0.15
       } else if (modo === 'vagar') destino = this.navVaga(e, st, g, c, dt)
       if (!destino) {
+        st.pedido = null
         st.path = null
         this.navPara(e)
         return
       }
       const dd = Math.hypot(destino[0] - (e.x || 0), destino[1] - (e.z || 0))
       if (dd <= parar) {
+        st.pedido = null
         this.navPara(e)
         if (modo === 'ir' && !st.chegou) {
           st.chegou = true
@@ -11466,11 +11492,10 @@ function aoClicar (e) {
       if (modo === 'ir') st.chegou = false
       st.t -= dt
       const fim = st.path && st.path.length ? st.path[st.path.length - 1] : null
-      if (!st.path || st.t <= 0 || (fim && Math.hypot(fim[0] - destino[0], fim[1] - destino[1]) > 1)) {
-        st.t = Math.max(0.1, Number(c.recalcular) || 0.4)
-        st.path = navAchar(g, [e.x || 0, e.z || 0], destino)
-        st.i = 1
-        st.sem = !st.path
+      if (st.grade !== g) st.path = null
+      if (st.pedido || st.grade !== g || (!st.path && g.bl.length < NAV_WORKER_MIN) || st.t <= 0 || (fim && Math.hypot(fim[0] - destino[0], fim[1] - destino[1]) > 1)) {
+        this.navTrajeto(e, st, g, destino)
+        if (!st.pedido) st.t = Math.max(0.1, Number(c.recalcular) || 0.4)
       }
       if (!st.path) {
         this.navPara(e)

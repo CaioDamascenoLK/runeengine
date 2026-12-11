@@ -32,6 +32,7 @@ const TERR = {
   hover: null,
   stroke: null,
   ger: { tipo: 'colinas', altura: 8, escala: 24, semente: 1 },
+  geracoes: new WeakMap(),
   ent () {
     const e = this.id ? ent(this.id) : null
     return e && e.c.mesh && e.c.mesh.shape === 'terreno' ? e : null
@@ -656,13 +657,26 @@ const TERR = {
   chip (label, on, fn, title, attr) {
     return h('button', Object.assign({ class: 'chip' + (on ? ' on' : ''), title: title ? T(title) : '', onclick: fn }, attr || {}), T(label))
   },
-  gerar (e, somar) {
+  async gerar (e, somar) {
     const t = this.ter(e)
-    mark()
-    TER.gerar(t, Object.assign({}, this.ger, { somar }))
-    touch()
-    VIEW.dirty = true
-    refresh('insp')
+    const opcoes = Object.assign({}, this.ger, { somar })
+    const { n, tam, h } = t
+    const pedido = {}
+    this.geracoes.set(t, pedido)
+    try {
+      const relevo = await RUNE_TAREFAS.executar('relevo', [{ n, tam, h }, opcoes])
+      if (this.geracoes.get(t) !== pedido || ED.playing || ent(e.id) !== e || e.c.mesh?.ter !== t || t.n !== n || t.tam !== tam || t.h !== h || this.stroke) return
+      mark()
+      t.h = relevo
+      t.ver = (t.ver || 0) + 1
+      touch()
+      VIEW.dirty = true
+      refresh('insp')
+    } catch (err) {
+      toast(err.message, 'err')
+    } finally {
+      if (this.geracoes.get(t) === pedido) this.geracoes.delete(t)
+    }
   },
   pintarAuto (e) {
     const t = this.ter(e)

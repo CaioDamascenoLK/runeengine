@@ -8,6 +8,11 @@ const RUNE_TAREFAS = {
     if (acao === 'obj') return R3D.parseOBJ(...args)
     if (acao === 'glb') return R3D.parseGLB(...args)
     if (acao === 'colisor') return Rune.colisorPronto(...args)
+    if (acao === 'navegacao') return Rune.navAchar(...args)
+    if (acao === 'relevo') {
+      TER.gerar(...args)
+      return args[0].h
+    }
     throw new Error('Tarefa da Rune desconhecida')
   },
   responder ({ data }) {
@@ -43,7 +48,7 @@ const RUNE_TAREFAS = {
     if (!fonte) return false
     const url = URL.createObjectURL(new Blob([fonte, '\nself.onmessage = RUNE_TAREFAS.responder\n'], { type: 'text/javascript' }))
     try {
-      const w = new Worker(url, { name: 'Rune modelos' })
+      const w = new Worker(url, { name: 'Rune tarefas' })
       w.onmessage = ({ data }) => {
         const p = this.pendentes.get(data.id)
         if (!p) return
