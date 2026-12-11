@@ -127,6 +127,7 @@ struct Instancia {
 }
 `
 const RUNE_GPU_INST_FLOATS = 52
+const RUNE_GPU_CENA_FLOATS = 180
 
 const RUNE_WGSL_RECORTE = `
 ${RUNE_WGSL_INSTANCIA}
@@ -164,6 +165,7 @@ struct Luz {
   posAlcance: vec4f,
   cor: vec4f,
   direcaoTipo: vec4f,
+  cone: vec4f,
 }
 struct Cena {
   vp: mat4x4f,
@@ -172,6 +174,8 @@ struct Cena {
   sol: vec4f,
   solDir: vec4f,
   luzes: array<Luz, 8>,
+  olhoNeblina: vec4f,
+  corNeblina: vec4f,
 }
 ${RUNE_WGSL_INSTANCIA}
 struct Fragmento {
@@ -256,7 +260,8 @@ fn sombraSol(w: vec3f, n: vec3f) -> f32 {
     let distancia = length(p);
     let dir = select(p / max(distancia, 0.0001), -luz.direcaoTipo.xyz, luz.direcaoTipo.w > 1.5);
     let atenuado = clamp(1.0 - distancia / max(0.0001, luz.posAlcance.w), 0, 1);
-    let att = select(atenuado * atenuado, 1, luz.direcaoTipo.w > 1.5);
+    let cone = smoothstep(luz.cone.x, max(luz.cone.x + 0.0001, luz.cone.y), dot(-dir, luz.direcaoTipo.xyz));
+    let att = select(atenuado * atenuado * select(1.0, cone, luz.direcaoTipo.w > 0.5), 1, luz.direcaoTipo.w > 1.5);
     let nl = select(max(dot(n, dir), 0), 0.85, plana);
     let sh = mix(1, sombra, luz.cor.w);
     let st = smoothstep(0.2, 0.8, sh);
@@ -267,7 +272,9 @@ fn sombraSol(w: vec3f, n: vec3f) -> f32 {
   var c = base * corLuz + glow;
   let hi = max(c - 0.75, vec3f(0));
   let cor = min(c, vec3f(0.75)) + 0.25 * (1 - exp(-hi * 4));
-  return vec4f(select(cor, base + glow, v.material.z > 0.5), alfa);
+  let iluminada = select(cor, base + glow, v.material.z > 0.5);
+  let neblina = 1.0 - exp(-cena.olhoNeblina.w * length(v.mundo - cena.olhoNeblina.xyz));
+  return vec4f(mix(iluminada, cena.corNeblina.rgb, neblina), alfa);
 }
 `
 
@@ -308,10 +315,72 @@ struct Luzes {
 }
 `
 
+const RUNE_WGSL_VOLUME = RUNE_WGSL_RAIOS + `
+struct Feixe {
+  posAlcance: vec4f,
+  direcaoTipo: vec4f,
+  cor: vec4f,
+  coneSombra: vec4f,
+}
+struct Volume {
+  vpInversa: mat4x4f,
+  solVp: mat4x4f,
+  olhoNeblina: vec4f,
+  feixes: array<Feixe, 4>,
+}
+@group(0) @binding(2) var<uniform> vol: Volume;
+@group(0) @binding(3) var sombraVolume: texture_depth_2d;
+@group(0) @binding(4) var amostraSombra: sampler_comparison;
+
+fn visibilidade(mundo: vec3f) -> f32 {
+  let p = vol.solVp * vec4f(mundo, 1);
+  let uv = vec2f(p.x, -p.y) * 0.5 + 0.5;
+  let z = p.z * 0.5 + 0.5;
+  let dentro = all(uv >= vec2f(0)) && all(uv <= vec2f(1)) && z >= 0 && z <= 1;
+  let s = textureSampleCompareLevel(sombraVolume, amostraSombra, uv, z - 0.0004);
+  return select(1.0, s, dentro);
+}
+@fragment fn volumeRaios(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let tamanho = vec2f(textureDimensions(profundidade));
+  let ndc = pos.xy / tamanho * vec2f(2, -2) + vec2f(-1, 1);
+  let z = textureLoad(profundidade, vec2i(pos.xy), 0);
+  let ponto = vol.vpInversa * vec4f(ndc, min(z, 0.99999) * 2 - 1, 1);
+  let delta = ponto.xyz / ponto.w - vol.olhoNeblina.xyz;
+  let distancia = length(delta);
+  let raio = delta / max(0.0001, distancia);
+  let passo = min(distancia, 45.0) / 20.0;
+  let inicio = fract(dot(floor(pos.xy), vec2f(0.754878, 0.569840)));
+  var soma = vec3f(0);
+  for (var i = 0u; i < 20u; i++) {
+    let t = (f32(i) + inicio) * passo;
+    let amostra = vol.olhoNeblina.xyz + t * raio;
+    let transmissao = exp(-vol.olhoNeblina.w * t);
+    for (var j = 0u; j < 4u; j++) {
+      let l = vol.feixes[j];
+      if (l.cor.w <= 0) { break; }
+      let d = amostra - l.posAlcance.xyz;
+      let dist = length(d);
+      let direcao = select(d / max(0.0001, dist), l.direcaoTipo.xyz, l.direcaoTipo.w > 1.5);
+      let alcance = clamp(1 - dist / max(0.01, l.posAlcance.w), 0, 1);
+      var f = alcance * alcance;
+      if (l.direcaoTipo.w > 1.5) {
+        f = 1.0;
+        if (l.coneSombra.z > 0.0) { f = mix(1.0, visibilidade(amostra), l.coneSombra.z); }
+      } else if (l.direcaoTipo.w > 0.5) {
+        f *= smoothstep(l.coneSombra.x, l.coneSombra.y, dot(direcao, l.direcaoTipo.xyz));
+      }
+      let fase = 0.28 + 0.72 * pow(max(0.0, dot(-raio, direcao)), 4.0);
+      soma += l.cor.rgb * (transmissao * f * fase * l.cor.w);
+    }
+  }
+  return vec4f(soma * passo * vol.olhoNeblina.w, 0);
+}
+`
+
 class RuneRendererGPU {
   static compativel (r, o) {
     if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || o.clima || o.agua || o.chuva ||
-      o.parts?.length || o.liq?.length || o.extra?.length || (o.skins && o.skins.size !== 0) || o.scene.fog || o.scene.visual ||
+      o.parts?.length || o.liq?.length || o.extra?.length || (o.skins && o.skins.size !== 0) || o.scene.visual ||
       o.scene.lodAdaptativo || o.scene.oclusao || (o.scene.ceu && o.scene.ceu !== 'cor')) return false
     let solares = 0
     for (const e of o.ents) {
@@ -323,7 +392,7 @@ class RuneRendererGPU {
         m.outline || m.balanco || m.ondulaPeixe)) return false
       const l = e.c.light
       if (!l) continue
-      if (l.tipo === 'cone' || l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false
+      if (l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false
       if (l.tipo === 'sol' && R3D.fazSombra(e) && ++solares > 1) return false
     }
     return true
@@ -333,18 +402,20 @@ class RuneRendererGPU {
     this.r = r
     this.estado = estado
     this.d = estado.device
-    this.cenaBuffer = this.d.createBuffer({ size: 560, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    this.cenaBuffer = this.d.createBuffer({ size: RUNE_GPU_CENA_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.sombra = this.d.createTexture({ size: [1024, 1024], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
     this.sombraView = this.sombra.createView()
+    this.filtroSombra = this.d.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' })
     this.sombraBind = this.d.createBindGroup({
       layout: estado.sombras,
       entries: [
         { binding: 0, resource: this.sombraView },
-        { binding: 1, resource: this.d.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' }) }
+        { binding: 1, resource: this.filtroSombra }
       ]
     })
     this.geos = new Map()
     this.texturas = new Map()
+    this.passesRaios = [null, null]
     this.filtros = [false, true].map(nitido => this.d.createSampler({
       addressModeU: 'repeat', addressModeV: 'repeat', magFilter: nitido ? 'nearest' : 'linear', minFilter: 'linear', mipmapFilter: 'linear'
     }))
@@ -581,7 +652,7 @@ class RuneRendererGPU {
   }
 
   luzes (o, C, lotes) {
-    const dados = new Float32Array(140)
+    const dados = new Float32Array(RUNE_GPU_CENA_FLOATS)
     dados.set(R3D.M.mul(C.P, C.V))
     dados.set(R3D.hex(o.scene.ambient || '#3a3550'), 32)
     const solCena = o.scene.sun || {}
@@ -592,19 +663,27 @@ class RuneRendererGPU {
     dados.set([-Math.cos(pit) * Math.sin(yaw), -Math.sin(pit), -Math.cos(pit) * Math.cos(yaw)], 40)
     const dist = e => Math.hypot(e.x - C.eye[0], e.y - C.eye[1], e.z - C.eye[2])
     const ent = o.ents.filter(e => e.c.light && !e.hide && e.active !== false).sort((a, b) => (b.c.light.tipo === 'sol') - (a.c.light.tipo === 'sol') || dist(a) - dist(b)).slice(0, 8)
-    let sol = null
+    let solVp = null
     ent.forEach((e, i) => {
       const l = e.c.light
       const dir = R3D.lightDir(e, o.ents)
       const direcional = l.tipo === 'sol'
       const sombras = direcional && R3D.fazSombra(e)
-      const j = 44 + i * 12
-      dados.set([e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8, ...R3D.hex(l.color).map(c => c * (l.power ?? 1)), sombras ? l.forcaSombra ?? 1 : 0, ...dir, direcional ? 2 : 0], j)
-      if (sombras) sol = dir
+      const j = 44 + i * 16
+      dados.set([e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8, ...R3D.hex(l.color).map(c => c * (l.power ?? 1)), sombras ? l.forcaSombra ?? 1 : 0, ...dir, direcional ? 2 : l.tipo === 'cone' ? 1 : 0, ...this.cone(l)], j)
+      if (sombras) solVp = this.cameraSombra(dir, lotes)
     })
-    if (sol) dados.set(this.cameraSombra(sol, lotes), 16)
+    if (solVp) dados.set(solVp, 16)
+    dados.set([...C.eye, Math.max(0, Number(o.scene.fog) || 0)], 172)
+    dados.set(R3D.hex(o.scene.fogColor || o.scene.bg), 176)
     this.d.queue.writeBuffer(this.cenaBuffer, 0, dados)
-    return !!sol
+    return solVp
+  }
+
+  cone (l) {
+    const ang = Math.max(1, Math.min(89, l.angulo ?? 35)) * Math.PI / 180
+    const suave = Math.max(0.001, Math.min(1, l.suave ?? 0.3))
+    return [Math.cos(ang), Math.cos(ang * (1 - suave))]
   }
 
   cameraSombra (dir, lotes) {
@@ -647,27 +726,58 @@ class RuneRendererGPU {
     return true
   }
 
-  raios (cmd, alvo, dados) {
-    if (!this.raiosPipeline) {
-      const shader = this.d.createShaderModule({ code: RUNE_WGSL_RAIOS })
-      this.raiosPipeline = this.d.createRenderPipeline({
+  raiosVolume (o, C, solVp) {
+    const fog = Number(o.scene.fog) || 0
+    if (fog <= 0.001) return null
+    const luzes = o.ents.filter(e => R3D.luzTemRaios(e, o)).slice(0, 4)
+    if (!luzes.length) return null
+    const dados = new Float32Array(100)
+    dados.set(R3D.M.inv(R3D.M.mul(C.P, C.V)))
+    dados.set(solVp || R3D.M.ident(), 16)
+    dados.set([...C.eye, fog], 32)
+    luzes.forEach((e, i) => {
+      const l = e.c.light
+      const sol = l.tipo === 'sol'
+      const k = 36 + i * 16
+      const intensidade = Math.min(3, Number(l.raios)) * Math.max(0.1, Math.min(1.5, Number(l.raiosDensidade) || 0.7))
+      const decaimento = Math.max(0.05, Math.min(1, Number(l.raiosDecaimento) || 0.85))
+      const sombra = sol && solVp && R3D.fazSombra(e) ? l.forcaSombra ?? 1 : 0
+      dados.set([
+        e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8,
+        ...R3D.lightDir(e, o.ents), sol ? 2 : l.tipo === 'cone' ? 1 : 0,
+        ...R3D.hex(l.raiosCor || l.color || '#ffe6af'), intensidade * decaimento,
+        ...this.cone(l), sombra, 0
+      ], k)
+    })
+    return dados
+  }
+
+  raios (cmd, alvo, dados, volume) {
+    const i = volume ? 1 : 0
+    if (!this.passesRaios[i]) {
+      const shader = this.d.createShaderModule({ code: volume ? RUNE_WGSL_VOLUME : RUNE_WGSL_RAIOS })
+      const pipeline = this.d.createRenderPipeline({
         layout: 'auto',
         vertex: { module: shader, entryPoint: 'tela' },
-        fragment: { module: shader, entryPoint: 'raios', targets: [{ format: this.estado.formato, blend: {
+        fragment: { module: shader, entryPoint: volume ? 'volumeRaios' : 'raios', targets: [{ format: this.estado.formato, blend: {
           color: { srcFactor: 'one', dstFactor: 'one' },
           alpha: { srcFactor: 'zero', dstFactor: 'one' }
         } }] }
       })
-      this.raiosBuffer = this.d.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      const buffer = this.d.createBuffer({ size: dados.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      this.passesRaios[i] = { pipeline, buffer }
     }
-    if (!alvo.raiosBind) alvo.raiosBind = this.d.createBindGroup({
-      layout: this.raiosPipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: alvo.prof.createView() }, { binding: 1, resource: { buffer: this.raiosBuffer } }]
-    })
-    this.d.queue.writeBuffer(this.raiosBuffer, 0, dados)
+    const { pipeline, buffer } = this.passesRaios[i]
+    const binds = alvo.raiosBinds || (alvo.raiosBinds = [])
+    if (!binds[i]) {
+      const entries = [{ binding: 0, resource: alvo.prof.createView() }, { binding: volume ? 2 : 1, resource: { buffer } }]
+      if (volume) entries.push({ binding: 3, resource: this.sombraView }, { binding: 4, resource: this.filtroSombra })
+      binds[i] = this.d.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
+    }
+    this.d.queue.writeBuffer(buffer, 0, dados)
     const passe = cmd.beginRenderPass({ colorAttachments: [{ view: alvo.cor.createView(), loadOp: 'load', storeOp: 'store' }] })
-    passe.setPipeline(this.raiosPipeline)
-    passe.setBindGroup(0, alvo.raiosBind)
+    passe.setPipeline(pipeline)
+    passe.setBindGroup(0, binds[i])
     passe.draw(3)
     passe.end()
   }
@@ -680,15 +790,16 @@ class RuneRendererGPU {
     const totalOpacos = lotesOpacos.reduce((n, l) => n + l.ents.length, 0)
     const recorte = !!this.estado.recorte && !o.semFrustum && totalOpacos >= 128 && lotesOpacos.length <= 1024
     this.grupos(lotes, recorte ? totalOpacos : 0, material, o.assets)
-    const sombras = this.luzes(o, C, lotes)
-    const raios = R3D.raiosNaTela(o, C)
+    const solVp = this.luzes(o, C, lotes)
+    const volume = this.raiosVolume(o, C, solVp)
+    const raios = volume ? null : R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
     if (recorte) this.recortar(cmd, lotesOpacos, C)
     const sombra = cmd.beginRenderPass({
       colorAttachments: [],
       depthStencilAttachment: { view: this.sombraView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' }
     })
-    if (sombras) {
+    if (solVp) {
       sombra.setPipeline(this.estado.profundidade)
       sombra.setBindGroup(0, this.grupo)
       sombra.setBindGroup(1, this.estado.vazioBind)
@@ -705,7 +816,7 @@ class RuneRendererGPU {
     const bg = R3D.hex(o.scene.bg)
     const opacos = cmd.beginRenderPass({
       colorAttachments: [{ view: alvo.cor.createView(), clearValue: [...bg, 1], loadOp: 'clear', storeOp: 'store' }],
-      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: raios.n ? 'store' : 'discard' }
+      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: volume || raios.n ? 'store' : 'discard' }
     })
     const pipelines = material?.pipelines || this.estado.pipelines
     opacos.setBindGroup(0, this.grupo)
@@ -726,7 +837,8 @@ class RuneRendererGPU {
       else opacos.draw(l.g.count, l.ents.length, 0, l.inicio)
     }
     opacos.end()
-    if (raios.n) this.raios(cmd, alvo, raios.dados)
+    if (volume) this.raios(cmd, alvo, volume, true)
+    else if (raios.n) this.raios(cmd, alvo, raios.dados, false)
     cmd.copyTextureToBuffer({ texture: alvo.cor }, { buffer: alvo.leitura, bytesPerRow: alvo.linha }, [w, h])
     this.d.queue.submit([cmd.finish()])
     this.pendente = alvo.leitura.mapAsync(GPUMapMode.READ).then(() => {
@@ -803,7 +915,7 @@ class RuneRendererGPU {
     this.branco.destroy()
     for (const filtros of this.texturas.values()) for (const t of filtros.values()) t.tex.destroy()
     this.texturas.clear()
-    if (this.raiosBuffer) this.raiosBuffer.destroy()
+    for (const p of this.passesRaios) if (p) p.buffer.destroy()
     for (const b of [this.instBuffer, this.indiceBuffer, this.comandos, this.tamanhos, this.planos]) if (b) b.destroy()
     for (const g of this.geos.values()) {
       g.p.destroy()

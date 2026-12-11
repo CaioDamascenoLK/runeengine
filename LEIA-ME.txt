@@ -1,10 +1,15 @@
-RUNE ENGINE 1.32.10
+RUNE ENGINE 1.32.11
 ===================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.11
+- Cenas compatíveis com WebGPU têm neblina e feixes volumétricos para
+  luzes pontuais, luzes em cone e sol. Os feixes solares podem ter sombra.
+- Os controles de raios de luz do Inspetor também ajustam o volume.
 
 NOVO NA 1.32.10
 - O WebGPU desenha malhas com texturas comuns, incluindo recorte de alfa,
