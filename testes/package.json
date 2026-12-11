@@ -1,0 +1,11 @@
+{
+  "name": "rune-testes",
+  "private": true,
+  "description": "Testes automáticos da Rune Engine",
+  "scripts": {
+    "test": "node rodar.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

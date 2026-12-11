@@ -1,0 +1,665 @@
+1.29.0 — Depurador visual de Runas
+Em Runas > Diagrama, ative Depurar fios. F5 inicia a cena. Selecione a instância no menu para observar valores e conexões durante o jogo.
+
+GUIA DE ATUALIZAÇÃO DA RUNE ENGINE
+==================================
+
+Este guia é pra quem vai mexer no código da Rune: consertar um bug,
+criar uma função nova e lançar uma versão nova com instalador.
+
+
+1. USAR SEM INSTALAR
+
+- RuneEngine.exe (nesta pasta) abre a Rune direto, sem instalar nada.
+  Os exemplos da tela inicial vêm da pasta "exemplos" ao lado dele.
+- rune-engine.html também abre a Rune, só que no navegador. Serve em
+  qualquer computador, até fora do Windows.
+- Os projetos ficam salvos no navegador (salvamento automático) e nos
+  arquivos .rune que você salvar.
+
+
+2. O QUE INSTALAR PRA MEXER NO CÓDIGO
+
+- Python 3 (python.org). Na instalação, marque "Add python.exe to PATH".
+  É o que monta a Rune a partir do código.
+- Go (go.dev/dl), versão 1.21 ou mais nova. Só precisa dele pra gerar
+  os .exe (a Rune, o instalador e o .exe dos jogos exportados).
+- Node.js (nodejs.org). É opcional: com ele o build confere se o
+  JavaScript não tem erro de sintaxe, e dá pra rodar os testes.
+
+No Windows, se o comando "python" não funcionar, use "py" no lugar.
+Todos os comandos abaixo são digitados no terminal, dentro desta pasta
+(no Explorer: clique na barra de endereço, digite cmd e Enter).
+
+
+3. ONDE FICA CADA COISA
+
+  src/            o código da Rune
+  art/            logo, ícones e as capas dos exemplos
+  exemplos/       os jogos .rune que vêm junto (tela inicial e instalador)
+  launcher/       o programa RuneEngine.exe (em Go). Abre o editor numa
+                  janela própria com o WebView2 do Windows
+                  (janela_windows.go) e, se não der, pelo navegador.
+                  RuneEngine.exe --navegador força o navegador.
+  instalador/     o instalador (em Go)
+  stub/           a base do .exe dos jogos exportados (em Go). Usa a
+                  mesma janela_windows.go do launcher: se mudar uma,
+                  copie pra outra
+  build/          o .exe base dos jogos já compilado (pra não precisar de Go)
+  tools/          scripts de apoio (estilo do código, versão, ícones)
+  testes/         testes automáticos
+  dist/           o que o build gera (aparece depois do primeiro build)
+
+Dentro de src/:
+
+  core.js         o motor do jogo: objetos, componentes, física, sons,
+                  partículas, Runas, a API rune.* dos scripts, diálogos.
+                  Vai dentro de todo jogo exportado.
+  r3d.js          o 3D: WebGL, luz, sombra, céu, brilho, formas, leitura
+                  de modelos .obj e .glb. Também vai nos jogos.
+  editor.html     a estrutura da tela do editor
+  editor.css      a aparência do editor
+  ed-base.js      base do editor: estado, ícones, avisos, importar
+                  arquivos
+  ed-app.js       a barra de cima, Jogar/Parar, tela inicial, Recursos,
+                  atalhos de teclado
+  ed-panels.js    lista de objetos, Inspetor, menu de adicionar objetos
+  ed-comp.js      os componentes do usuário (código com campos no
+                  Inspetor): criar, colocar em objetos, mostrar os campos
+  ed-hud.js       o editor de HUD (aba HUD) e as fontes de pixel
+  ed-view.js      a vista da cena (2D e 3D), setas de mover/girar
+  ed-graph.js     o editor de Runas
+  ed-frases.js    o texto das Runas em português e inglês
+  ed-code.js      o editor de JavaScript (dicas e autocompletar)
+  ed-ui.js        o editor da Interface (HTML e CSS: menus, telas)
+  ed-atelie.js    o Ateliê (pixel art)
+  ed-mesh.js      modelagem (extrudar, mover vértices)
+  ed-sculpt.js    escultura estilo barro: pincéis, simetria, divisão
+                  da malha (SCULPT). Usa a malha "editavel" (c.mesh.geo)
+                  com geo.esc = true, que o r3d.js desenha pelo caminho
+                  rápido polyGeoLiso (normais lisas, sem o finish lento).
+                  Sempre some 1 em geo.ver depois de mexer nos vértices.
+  ed-paint.js     pintar textura no modelo
+  ed-osso.js      ossos e animação
+  ed-sfx.js       "Criar som"
+  ed-modelo.js    importar modelos e mapas (.obj, .glb, .fbx, .bsp, .zip)
+  ed-fbx.js       ler .fbx (vira .glb por dentro)
+  ed-mdl.js       ler .mdl do Half-Life e do CS 1.6 (vira .glb por dentro)
+  ed-goldsrc.js   montar o projeto do Counter-Strike a partir da pasta
+                  do jogo (mapa, armas, jogadores, sons, caminhos)
+  cs-jogo.js      as regras do Counter-Strike (armas, bots, rodadas). Esse
+                  código vira o módulo "Counter-Strike" do projeto montado
+  ed-imagens.js   ler texturas .tif, .dds e .psd
+  ed-import.js    importar jogos feitos em HTML
+  ed-io.js        salvar, abrir e exportar (.rune, .exe, web)
+  ed-i18n.js      a tradução pro inglês
+  samples.js      os exemplos que vêm dentro do editor
+  ed-boot.js      liga tudo quando o editor abre
+
+
+4. GERAR A RUNE DE NOVO
+
+  python build.py
+      Gera dist/rune-engine.html (o editor inteiro num arquivo só).
+      É o jeito mais rápido de testar: abra esse arquivo no navegador.
+
+  python build.py --exe
+      Também gera dist/RuneEngine.exe. Precisa do Go.
+
+  python build.py --instalador
+      Também gera dist/RuneEngine-Instalador.exe, com a Rune, os
+      exemplos e o LEIA-ME dentro.
+
+  python build.py --portatil
+      Faz tudo e gera dist/RuneEngine-X.Y-portatil.zip, igual a este
+      pacote.
+
+Antes de montar, o build confere o estilo do código. Se ele parar com
+"O código tem problemas de estilo", as linhas com problema aparecem
+logo acima, com o arquivo e o número da linha.
+
+Pra usar a Rune nova sem instalar, copie o dist/RuneEngine.exe por cima
+do RuneEngine.exe desta pasta.
+
+
+5. O ESTILO DO CÓDIGO
+
+O build recusa código fora destas regras (tools/lint.py confere):
+
+- Sem ponto e vírgula no fim das linhas.
+- Sem comentários.
+- Nenhuma linha pode começar com ( [ ` + - ou / logo depois de outra
+  expressão. Sem ponto e vírgula isso junta as duas linhas e quebra o
+  código. Guarde o valor numa const antes, ou reorganize a linha.
+- Laços com for...of ou while, nunca for (;;).
+- Nada de bibliotecas de fora: tudo fica dentro da Rune.
+- Indentação de 2 espaços.
+
+Pra conferir sem montar:  python tools/lint.py src/*.js
+
+
+6. RECEITAS
+
+Um campo novo num componente (aparece no Inspetor):
+  Em core.js, procure "const COMP = {". Cada componente tem uma lista
+  "fields", e cada campo é [chave, tipo, valor inicial, rótulo,
+  opções]. Os tipos são 'num', 'bool', 'color', 'select', 'range',
+  'image', 'entity' e outros que já aparecem ali. Depois use o valor no
+  código do jogo como e.c.<componente>.<chave>.
+  Pra esconder o campo em certas situações, veja em ed-panels.js as
+  linhas com "continue" perto de "this.field(e, k, f)".
+
+Uma função nova pros scripts (rune.algumaCoisa):
+  Em core.js, procure "function makeApi (G)". A função entra no objeto
+  "api" com nome em português. O nome em inglês fica no
+  "Object.assign(api, { ... })" logo abaixo. A dica do editor de
+  código fica em ed-code.js.
+
+Os componentes do usuário:
+  Em core.js, procure "function compSource". O código do componente
+  vira uma função; o "const campos = {...}" é trocado por
+  __campos({...}), que junta os valores padrão com os valores de cada
+  objeto (e.comps[i].v). "function lerCampos" lê os campos pro
+  Inspetor. Os ganchos rodam em "fire (e, kind" junto com o script.
+  Teste: hosttest/comp.js.
+
+Pai e filho:
+  Em core.js, procure "function hierPassa". Os objetos guardam a
+  posição de verdade (do mundo) em x, y, z, e o filho guarda num
+  cache (e._hp) onde ele fica em relação ao pai. Todo quadro, quem
+  mexeu sozinho atualiza o cache, e depois cada filho é recolocado a
+  partir do pai. H2 e H3 são as contas de 2D e 3D. A lista em árvore
+  fica em ed-panels.js ("function renderHier"). Teste:
+  hosttest/pai.js.
+
+Camadas de desenho:
+  Em core.js, "function planoIdx" dá a posição da camada do objeto
+  (e.plano) na lista do projeto (P.planos). As ordenações do 2D usam
+  ela antes da Ordem (z). Teste: hosttest/hud2.js.
+
+Uma peça nova no HUD:
+  Em core.js, procure "function hudDraw" (desenha o HUD no jogo e no
+  editor) e "function hudItemNovo" (valores iniciais). O formulário
+  da peça fica em ed-hud.js, em "inspector (box)". Teste:
+  hosttest/hud.js.
+
+O jogo de navinha (componentes Nave e Inimigo):
+  Em core.js, procure "tiroAll (dt)". Ali ficam o controle da Nave, o
+  movimento e o tiro dos Inimigos e as balas (rune.bala). O desenho das
+  balas fica em "balasDraw (g)", e "tiroDraw (g)" desenha na ordem:
+  tiros da Nave, o ponto que leva dano ("pontoDraw"), as outras balas e
+  os lasers ("lasersDraw"). Os lasers andam em "lasersTick". A peça
+  Menu do HUD conversa com "menuNav" (rune.menu). Teste:
+  hosttest/nave.js.
+
+Sombras do 3D:
+  Em r3d.js, procure "function fsCubos": ele monta o shader com um
+  mapa de sombra (cubo) por lâmpada. Quantos cabem depende das
+  unidades de textura do computador (this.nc, até 8; nos fracos, 3).
+  Cada lâmpada usa o cubo do mesmo número dela na lista de luzes, e a
+  sombra só multiplica a luz daquela lâmpada. "Força da sombra" vai
+  em uPK[i].z. Teste: hosttest/luzes4.js (as amostras atrás do cubo
+  precisam dar o mesmo número).
+
+Comandos do editor (ed-cmd.js):
+  Toda ação do editor que a IA, os plugins ou a paleta (Ctrl+K)
+  podem fazer é um comando: CMD.def('grupo.acao', { rotulo, desc,
+  params: [{ k, t, rot, op, pad, opc }], rodar (a) {...} }).
+  Tipos de param: texto, num, bool, valor, escolha (op = lista),
+  cena, objeto, hud, peca (já chegam convertidos no rodar).
+  ler: true = só consulta (não marca desfazer). sem: true = mexe só
+  no editor (aba, seleção). O resto vira um passo de Ctrl+Z sozinho:
+  CMD.run chama mark() uma vez e trava os mark() de dentro
+  (UNDO.trava). Se o comando der erro, o projeto volta como estava.
+  Pelo código: RuneEditor.cmd(nome, args), RuneEditor.linha(texto),
+  RuneEditor.grupo(fn), RuneEditor.comandos() (lista com params, pra
+  IA), RuneEditor.ouvir(fn). Teste: hosttest/cmd.js.
+  snapProj() guarda o projeto inteiro menos os recursos.
+
+Projeto em pasta (ed-pasta.js):
+  Na memória o projeto é igual ao de arquivo único (recursos em
+  data URL). A pasta é só o jeito de guardar. PASTA.montar(P) devolve
+  o manifesto (o .rune, com "format": "rune-pasta" na primeira
+  linha) e um Map caminho -> conteúdo. No manifesto, cada coisa que
+  foi pra fora vira { "$arquivo": "recursos/sons/x.wav" } (com
+  "texto": true ou "json": true quando é texto). PASTA.carregar lê
+  qualquer $arquivo em qualquer lugar do manifesto.
+  Dois jeitos de ler e gravar, com ler/gravar/apagar iguais:
+  PastaFS (pasta escolhida no navegador ou no WebView2) e PastaHost
+  (projeto aberto com dois cliques, pelo launcher). bk.ultimo guarda
+  o que está no disco, e só grava o que mudou. Os arquivos que
+  sumiram do projeto são apagados, mas só os que a Rune escreveu.
+  Os nomes dos arquivos perdem os acentos, porque alguns sistemas
+  se atrapalham com eles.
+  No launcher (main.go): ler um .rune de pasta libera a pasta dele,
+  mas só recursos/, cenas/ e codigo/ (pastaDe). /rune/salvar cria
+  as subpastas, e /rune/apagar apaga e tira as pastas vazias.
+  Testes: hosttest/pasta.js (ida e volta com o Dave),
+  pastaui.js (telas) e pastahost.js (launcher de Linux:
+  go build -o /tmp/rune-host . dentro de launcher/).
+
+Linux:
+  O launcher e o stub são o mesmo programa Go do Windows. O que muda
+  fica em abrir_linux.go: acharNavegador (Chrome, Chromium, Edge,
+  Brave, Vivaldi, Opera, Flatpak e Snap) abre a janela com --app,
+  um perfil próprio (--user-data-dir em ~/.local/share/RuneEngine/
+  janela; nos jogos, ~/.local/share/RuneGames/<jogo>/navegador) e
+  --class pro ícone certo na barra. RUNE_NAVEGADOR troca o navegador
+  e RUNE_NAVEGADOR_ARGS junta argumentos (os testes usam
+  --remote-debugging-port). --enable-unsafe-swiftshader deixa o 3D
+  funcionar em máquina sem placa de vídeo.
+  O build embute build/RuneGame-stub-linux no editor
+  (id="rune-stub-linux"), e exportLinux() monta o .tar.gz no próprio
+  editor (makeTar + CompressionStream). linux/instalar.sh registra o
+  .desktop, o tipo application/x-rune-engine (*.rune) e os ícones de
+  art/linux.
+
+Renderer 3D (r3d.js):
+  O Renderer tenta WebGL2 primeiro (this.v2, this.backend) e cai pro
+  WebGL1. Os shaders continuam escritos em GLSL 1.0, e program() passa
+  eles por es3() quando é WebGL2 (attribute/varying/texture2D/
+  gl_FragColor viram a forma do GLSL 3.0). Shader que começa com
+  #version não é mexido. Pra testar o WebGL1: R3D.opc.webgl1 = true
+  antes de criar o Renderer.
+  Perfis visuais: R3D.PERFIS (dados), perfilDe(cena) junta o perfil
+  com os ajustes de cena.visual. Com perfil + WebGL2, render() desenha
+  num framebuffer próprio (postAlvos: RGBA16F com MSAA 4x quando dá),
+  e post() faz o bloom em 1/4 e 1/16 e junta tudo no PPFS (curva de
+  tons, cor, lente, estilo), escrevendo também a profundidade
+  (gl_FragDepth) pra que as guias do editor fiquem atrás das coisas.
+  Sem WebGL2, bloom(o, perfil) usa o caminho antigo com o que dá.
+  uHDR = 1 tira a compressão das luzes do shader principal (quem
+  comprime é a curva de tons). Material: mesh.estilo (cartoon, suave,
+  realista), metal e rugoso viram uPBR (GGX + Fresnel + reflexo do
+  céu com uEnvTop). Teste: hosttest/perfis.js (GL1=1 testa o WebGL1)
+  e pbr.js.
+
+Animador:
+  Dados em e.c.animador: { params: [{ nome, tipo: num|bool|gatilho,
+  valor }], estados: [{ id, nome, anim (3D) ou img + fps (2D), vel,
+  repetir, x, y }], trans: [{ id, de (id ou "*"), para, cond: [{ p,
+  op, v }], mistura, fim }], entrada, virar, qualquer: {x, y} }.
+  No jogo (core.js): animAll(dt) roda antes do skelAll. Ele estima a
+  velocidade pela diferença de posição, testa as setas que saem do
+  estado atual (e as do "*") e chama animEntrar, que no 3D usa
+  playAnim/stopAnim e no 2D troca a imagem do sprite. animVal lê os
+  parâmetros automáticos, os do objeto e, por último, as variáveis do
+  jogo. animApi atende rune.anim e rune.estadoAnim.
+  No editor: ed-anim.js (ANIM). A aba "anim" só aparece com um objeto
+  que tem Animador. ANIM.inspector cuida do Inspetor nessa aba.
+  Testes: hosttest/anim2d.js e anim3d.js.
+
+Qualidade das sombras (r3d.js):
+  QUAL_SOMBRA: [tamanho do sol, cubo das 3 primeiras luzes, cubo das
+  outras, filtro]. cena.sombraQualidade escolhe, e sombraQual() refaz
+  os mapas quando muda. O tamanho de cada cubo vai pro shader em
+  uSZ[k], e o filtro em uSQ (0 e 1: o de antes; 2: filtro bilinear
+  no sol e 9 amostras no cubo; 3: 13 amostras). A borda de cada luz
+  (light.bordaSombra, padrão 0.35 = como era) vai em uPK[i].w e
+  aumenta o raio do filtro e o afastamento da superfície (senão
+  aparecem listras). Os mapas novos saem desamarrados da unidade de
+  textura (bindTexture null), senão o WebGL acusa "feedback loop".
+  Teste: hosttest/sombraq.js.
+
+Terreno (terreno.js e ed-terreno.js):
+  terreno.js vai no jogo (lista RUNTIME do build.py, entre r3d.js e
+  core.js) e define TER. O terreno é uma Malha 3D com shape
+  'terreno' e os dados em mesh.ter: { n (lado da grade: 33, 65, 129
+  ou 257), tam (metros), h (alturas em Float32 base64), w (pesos das
+  camadas 2 a 4, 3 bytes por ponto, base64), cam (4 camadas: nome,
+  cor, tex, tam), veg (camadas de vegetação), ver }.
+  TER.dados(t) decodifica e guarda num cache (WeakMap); o editor
+  mexe direto no Float32Array dele durante a pincelada e chama
+  TER.salvar(t, 'h' ou 'w') no fim, que regrava o base64 e soma 1 em
+  t.ver. Sem somar t.ver o renderer não refaz a malha.
+  TER.alt(t, x, z) dá a altura exata (mesma divisão dos triângulos
+  da malha); TER.geo monta a malha, TER.tris a colisão, TER.ray o
+  raio, TER.gerar o ruído (fbm e ridged) e TER.pintarAuto a pintura
+  pela inclinação.
+  Vegetação: cada camada guarda p = [x, z, giro, escala] em Float32
+  base64. TER.extra(e) devolve objetos falsos (mesh 'editavel' com
+  geo.raw) que entram no "extra" do render, no editor e no jogo. O
+  r3d.js sobe geo.raw direto, sem o polyGeo.
+  Shader: uTer liga a mistura. Camada 1 usa a unidade 0 (uTex), a 2
+  usa a 7 (a mesma do normal map), os pesos usam a 6 (a mesma do
+  lightmap) e as camadas 3 e 4 usam tu2 e tu2 + 1, depois dos cubos
+  de sombra. Em placa com poucas unidades (ter4 = false) as camadas
+  3 e 4 ficam só com a cor. Assim as 8 sombras continuam.
+  Editor: TERR (ed-terreno.js), modo exclusivo como SCULPT, com as
+  abas relevo, pintar, veg e obj. A pincelada roda num
+  requestAnimationFrame enquanto o botão está apertado (subir
+  segurando parado). Teste: hosttest/terreno.js.
+
+Uma Runa nova:
+  Em core.js, procure "def('ev_start'". Cada Runa é
+  def('id', 'Categoria', 'Nome', { ins, outs, props, run }).
+  Copie uma parecida e mude. O texto dela em frase fica em
+  ed-frases.js.
+
+Um objeto novo no menu Adicionar:
+  Em ed-panels.js: o nome e o ícone ficam em "const ENT_KINDS", a ordem
+  do menu na lista "keys" e o que o objeto ganha ao ser criado em
+  "function makeEnt". Os ícones são desenhos SVG em ed-base.js
+  ("const IC").
+
+Telas da página (1.22.2):
+  Projeto importado de HTML guarda a página em P.html (interface
+  global). Uma cena pode ter sc.telas (lista de seletores CSS),
+  sc.telaPrio, sc.telaSobre e sc.entrada (código). No core.js:
+  telasStart liga um MutationObserver na interface global; telasTick
+  (no frame, no máximo a cada 60 ms) acha a tela visível de maior
+  prioridade, depois z-index, depois a que vem por último no
+  documento, e troca de cena sem parar os sons (cenaDaPagina).
+  telasMostra roda quando a troca vem de rune.cena ou do Jogar: tira
+  a classe P.telaOculta (padrão "hidden") da primeira tela da cena e
+  põe nas outras, e roda sc.entrada (que entra no AOT pelo ed-io.js).
+  O editor (ed-telas.js) tem TELAS.detectar, TELAS.dividir (com a
+  divisão pronta do Some Shifts in the Dark em TELAS.SSITD), a parte
+  do Inspetor e TELAS.aplicar pra vista. Teste: hosttest/ssitd-cenas.js.
+
+3D dentro da página (1.22.3):
+  Cena 3D com sc.canvasEm (seletor) e sc.canvasAntes (filho direto).
+  Game.embutir(cv, sc) move o canvas (this.c3 na cena de baixo, L.cv
+  numa camada) pra dentro do elemento, com a classe rune-embutido e
+  estilos !important; camada embutida não é copiada pro c2. Ao trocar
+  de cena, desembutir devolve o c3 pro lugar e roda fit(). dropLayer
+  tira o canvas da camada do documento.
+  Telas por cima: telasCamadas (no telasTick) põe ou tira como camada
+  (L.telaCamada) as cenas com telaSobre cujas telas estão visíveis;
+  telaDaPagina(false) escolhe só entre as outras.
+
+Áudio de jogo importado (1.22.3):
+  No compat, Audio e AudioContext/webkitAudioContext passam por
+  AudioC/AudioCtxC, que guardam o que o jogo cria em compatMedia e
+  compatCtxs. stop() chama compatCalar: pausa tudo isso e os <audio>
+  e <video> da interface, e fecha os AudioContext.
+
+Grade infinita (1.22.3):
+  r3d.js: shaders GRVS/GRFS e gradeInfinita(C), desenhada depois das
+  partículas, sem escrever profundidade e com polygonOffset pra
+  aparecer sobre um chão em y = 0. Linhas de 1 e 10 unidades, eixos
+  coloridos, some com a distância e no ângulo rasante. No editor:
+  VIEW.gradeVisivel/trocarGrade (localStorage rune:grade3d), botão
+  #bGrade3d, Shift + G, comando vista.grade. Teste: hosttest/grade.js.
+
+Editor e 3D dentro da página (1.22.5):
+  ed-view.js: htmlPrev ignora P.html quando a cena é 3D e tem
+  canvasEm. VIEW.vizinhas3(s) junta os objetos (sem luz nem câmera)
+  das cenas 3D em s.camadas e das cenas que têm s nas camadas; o
+  draw3 desenha junto, mas o pick continua só com this.ents3. cam3()
+  começa em sc.camEditor ({ yaw, pitch, dist, t }) quando existe.
+
+Textura viva (1.22.6):
+  r3d.js: no drawMesh, m.texViva pede o canvas a o.viva(nome); texVivo
+  guarda uma textura por canvas (WeakMap) e reenvia o canvas uma vez
+  por render (this.quadro). core.js: Game.texViva(nome) procura em
+  G.vivas (rune.texturaViva) ou, se o nome começa com # . ou [, no
+  HTML da página (o próprio canvas ou o primeiro canvas dentro).
+  embutir() agora dá ao c3 o tamanho em pixels do elemento (rect ×
+  devicePixelRatio ÷ Pixelado): sem isso a projeção da Rune não batia
+  com a do CSS.
+  Prévia: sc.previa (id de imagem) faz o htmlPrev mostrar a imagem.
+
+Chuva, transparência suave e textura de HTML (1.22.7):
+  core.js: COMP.chuva; chuvaState/chuvaGotas/chuvaClarao/chuvaStep/
+  chuvaDesenha (funções soltas, como as partículas). frame() chama
+  chuvaStep pra cada objeto com chuva; render() desenha as do modo
+  "tela" no c2 antes do hook draw dos módulos. Modo "malha" desenha
+  num canvas próprio registrado em G.vivas como "chuva:<id>" e liga
+  texViva/texAlfa da malha sozinho. API: rune.chuva, rune.relampago,
+  rune.clarao (rain, lightning, flashLevel); evento "relampago".
+  r3d.js: mesh.texAlfa (recorte | suave | somar). Suave e somar entram
+  na lista transparente (ordenada de trás pra frente, sem escrever
+  profundidade); o shader usa uTexA pra multiplicar o alfa da
+  textura em vez de cortar em 0,4. estica() estica malhas que só têm
+  textura viva. texVivo só reenvia quando cv.runeVersao muda (canvas
+  sem runeVersao continua indo a cada quadro).
+  core.js: texViva("html:seletor") cria sozinho uma texturaHTML;
+  texturaHTML aceita { margem } e funciona com elementos SVG.
+  Testes: hosttest/chuva.js e hosttest/texhtml.js (estão no regress).
+
+Seleção múltipla e grupos (1.22.8):
+  ed-grupos.js (entra depois do ed-panels.js no build.py). SEL guarda a
+  seleção em ED.multi (Set) e ED.sel continua sendo o objeto principal
+  (o do Inspetor); select(id) zera pra um só. SEL.ids() só vale quando
+  ED.multi tem o ED.sel, então código antigo que mexe só no ED.sel
+  continua certo. SEL.topo tira da lista quem já está dentro de outro
+  selecionado (senão andaria duas vezes). GRUPO: um grupo é um objeto
+  vazio com e.grupo = true e os filhos presos nele (e.pai); o
+  hierPassa de sempre faz os filhos seguirem. GRUPO.alvo(e) dá o grupo
+  fechado mais de fora (GRUPO.abertos guarda os grupos em que se
+  entrou com dois cliques). ed-view.js: mousedown soma com Shift/Ctrl,
+  modo 'caixa' pra seleção por caixa, drag.outros + acompanha() movem
+  os outros selecionados, box() de grupo 2D = caixa dos filhos no
+  espaço do grupo, hit2 ignora grupos. r3d.js: o.sel aceita lista de
+  ids (contorno em todos); grupo não ganha o cubinho de objeto vazio.
+  Teste: hosttest/grupos.js (20 checagens, está no regress).
+
+Ferramentas da 1.28.0:
+  Sprite 3D: core.js sprite3dExtras(lista, eye, t, assets) cria uma
+  malha 'plane' substituta por objeto (WeakMap S3_PROXY, x.dono =
+  objeto), em pé (rx 90) e virada pra câmera; a direção sai do ângulo
+  entre a frente do objeto (-Z girado por ry) e a câmera; mesh.quadro
+  escolhe o quadro da imagem (r3d usa a chave tex#quadro), mesh.nitido
+  força pixel nítido e mesh.plano liga a luz plana (uPlano no FS).
+  Game.opcoes3 e o editor juntam os substitutos em o.extra; r3d guarda
+  sprProxy pra o pick devolver o objeto dono.
+  Retrô: FILTROS ps1, 8bit, gameboy, pixel; filtroParams devolve
+  pixels, niveis, pontilhado, paleta (FILTRO_PALETAS), vertice e afim.
+  FILTRO_FS pixeliza pela altura (uPix), quantiza por canal ou paleta
+  com Bayer 4x4 (uNiv, uPont, uPal). Game.opcoes3 manda o.retro pro
+  r3d: uRetro no VS gruda o vértice numa grade baixa, vAf + uAfim no
+  FS fazem a textura afim.
+  Navegação: core.js navGrade (grade de 0,5 m dos sólidos que cortam a
+  faixa de 0,4 a 1,75 acima dos pés, engordada pelo raio; navCaixa
+  gira a caixa por ry), navAchar (A* 8 vizinhos sem cortar quina,
+  heap, suaviza por linha de visão navVe), Game.navGradeDe (cache por
+  altura e raio, refeito quando a assinatura dos sólidos muda ou um
+  ponto sai da grade), navStep/navAnda/navVaga, rondaStep com
+  c.desviar. Editor: VIEW.navLinhas. Testes: hosttest/nav.js,
+  sprite3d.js, retro.js, labirinto.js.
+
+Ferramentas da 1.27.0:
+  Reflexo: r3d.js reflexos(o, C, vis, todos, misturada) roda antes dos
+  opacos: planoDe acha o plano de cada malha com reflexo (plano: eixo Y
+  do objeto; outras formas: o topo, horizontal) e o chão molhado (altura
+  com mais área entre as malhas que molham), junta planos parecidos
+  (0.15), pega os 2 maiores, desenha a cena espelhada (V * matriz de
+  reflexão, frontFace CW, uClipP/uClipOn descartam o que fica atrás do
+  plano, sem contorno) num FBO de meia resolução (reflFB) e guarda
+  reflDe (objeto -> plano). No FS a textura vem na unidade 6 (a mesma
+  do lightmap; malha com lightmap ou terreno não reflete), amostrada
+  pela posição na tela (uRefRes) com a normal ondulando; uRefl = força,
+  onda, molhado, liga. Malha com reflexo não entra nas instâncias.
+  Teste: hosttest/reflexo.js.
+  Exportar .glb: ed-glb.js GLB.montar(ents) usa as malhas do r3d
+  (geoFor) com a matriz de cada objeto (node.matrix), assa os UV do
+  jeito que o shader cobre (boxUV pra "tamanho" e "mundo", aU * rep,
+  tile, giro; v vira 1 - v porque a Rune sobe a textura invertida),
+  junta malhas iguais, material PBR (cor em linear), imagens em PNG
+  dentro do .glb e luzes KHR_lights_punctual. Modelos com vários
+  materiais saem com um primitivo por grupo. Teste: hosttest/glb.js
+  (usa o gltf-validator em tools/gv se existir, e reimporta com
+  R.R3D.parseGLB). API rune.gerar(obj, {semente}) no core refaz os
+  filhos do gerador no jogo (destroy + make + begin, igual ao spawn).
+
+Ferramentas da 1.26.0:
+  Clima: core.js CLIMA_TEMPOS (nuvens, escuro, chuva, raio, neblina,
+  sol, vento por tempo), climaState/climaStep (hora, troca de tempo por
+  sorteio com CLIMA_PROX, mistura suave st.mix, vento com rajadas,
+  deslocamento das nuvens, eventos anoiteceu/amanheceu, chuva própria
+  num objeto falso st.pe que roda o chuvaStep de sempre) e climaOp (o
+  que vai pro R3D: sol {dir, cor, forca, sombra}, cena {ambient,
+  fogColor, bg, ceu:'clima'}, neblina, ceu {top, hor, bot, sunC, k,
+  nuv, nuvL, nuvS}, noite, vento, fl). Game.opcoes3 manda clima/noite
+  e usa a chuva do clima quando não há Chuva no modo mundo. r3d.js:
+  render troca a cena por uma cópia com o clima; SOL_OV faz o
+  lightDir e a cor/força da luz Sol seguirem o clima sem mexer no
+  objeto; luz acendeNoite e malha brilhoNoite multiplicam pela noite
+  (o.noite); texAlfa 'luz' (uTexA 2) usa (1 - alfa) * 2.5 como máscara
+  de luz com uLuzC; uVen no VS empurra o Balançar pro lado do vento;
+  céu: nuvens com nvF (5 oitavas) projetadas num plano, iluminadas
+  pelo lado do sol, estrelas com força (uK.z). Editor: VIEW.cls,
+  climaOpEd, VIEW.climaPassa (prévia). Teste: hosttest/cidade.js.
+  Geradores: core.js geraRnd (mulberry32), geraFachada/geraPiso
+  (texturas por canvas; a janela acesa fica no alfa 0.6 a 1), 
+  geraPedraGeo, geraCidade/geraFloresta/geraRochas e geraRodar(c, H,
+  o). H é quem cria (ent, pasta, tex): o editor usa ed-gera.js
+  (GERA_ED: gerar, soltar, botoes; filhos têm e.ger = id do gerador,
+  pastas têm e.pasta) e o exemplo "cidade" usa um H próprio. Texturas
+  geradas têm geraChave e somem quando ninguém usa mais. Exemplo:
+  samples.js "cidade". Teste: hosttest/cidadejogo.js.
+  ed-bench.js: BENCH (rodar(completo), testes por categoria, nota(),
+  relatorio, guardaHistorico em localStorage 'rune:benchmark', mostra,
+  htmlRelatorio). rodar guarda ED.P/handle/disk/pasta/dirty/sceneId e
+  o UNDO e devolve tudo no fim; autosave não roda enquanto
+  BENCH.rodando. Teste: hosttest/bench.js (COMPLETO=1 pro completo).
+  ed-mesh.js: GEOCHECK.analisa/conserta/texto; comandos malha.verificar
+  e malha.consertar. r3d.js: instâncias (chaveInst junta malhas com a
+  mesma geometria e o mesmo material, dadosInst monta matriz + cor +
+  contorno por instância, desenhaOpacos desenha lotes de 3 ou mais com
+  drawArraysInstanced; atributos aI0..aI3 e aIC, uniform uInst; aP
+  preso no atributo 0), recorta (descarta o que está fora do frustum
+  da câmera; não vale pra malha com osso nem pra câmera presa) e cache
+  da matriz de cada objeto (this.mats). ed-panels.js: hierVirtual
+  (lista virtual acima de 300 linhas; box._ordem guarda a ordem pro
+  Shift+clique) e hierMarca (troca só a marcação quando dá). ed-base.js:
+  ent() com índice (ENT_IDX), jsonLimpo (stringify sem replacer quando
+  não há chave começando com "_"), cache de ícones e desfazer por
+  memória (150 passos ou 300 MB).
+
+Ferramentas da 1.25.0:
+  r3d.js: AGUA_GLSL (uniforms uAg, uAgS, uAgL, uAgR, uAgF, uAgK, uAgO,
+  uAgCam) entra no FS principal e no KFS do céu. agCausticas (duas
+  camadas de células animadas, a luz junta nas bordas), agFeixe +
+  agRaios (24 passos ao longo do olhar, projeta cada ponto até a
+  superfície na direção do sol, espalhamento Henyey-Greenstein, dither
+  IGN), agNevoa (absorção por canal e cor da água só no trecho
+  embaixo d'água), agJoelho (comprime o claro). O céu usa uMode 3
+  quando a câmera está embaixo d'água: superfície com ondas, refract
+  (janela de Snell suave), sol e rede de luz. aguaUni/aguaSol no JS.
+  VS: uBal (balanço; altura local -0.5 a 0.5). core.js: COMP.agua
+  (nível = y do objeto; aguaOp), COMP.cardume (cardumeStep: boids com
+  alvo que passeia; cardumeExtras vira malhas extras com PEIXE_GEO),
+  fps estilo "nadar" (desliga a gravidade do corpo), partículas
+  bolhas e plancton. Editor: VIEW.cds/peixesEd, agua no draw3, grade
+  azul no nível do mar. Exemplo: samples.js "mar". Teste: hosttest/mar.js
+  (fotos olhando pro sol, pra areia e pros peixes em sso/mar-*.png).
+
+Ferramentas da 1.24.0:
+  Chuva no mundo: core.js chuvaMolha (molhado sobe com a chuva e cai
+  em "secar" segundos), chuva3Step (gotas num cilindro em volta da
+  câmera; morrem quando cruzam a altura do mapa, com respingo; se
+  aparecem embaixo de uma cobertura somem sem respingo), chuvaOp
+  (opções pro render: molhado, pingos, t, pocas, linhas, cor) e
+  chuvaChao (lê o mapa). Game.opcoes3 manda "chuva" pro R3D, e o
+  editor também (VIEW.chuvaOpEd). r3d.js: mapaChuvaGL desenha a cena
+  vista de cima (ortográfica, 2 × 24 m, 512 px, centro preso a cada
+  32 texels) com o mesmo programa das sombras e lê de volta pra CPU
+  (this.mapaChuva) só quando muda. O shader usa uMol (molhado, pingos,
+  tempo, tem mapa), uRK (texel, far, poças), uRMM/uRM (unidade
+  this.tuR, a primeira livre depois das sombras e do terreno; sem
+  unidade livre tudo conta como descoberto) e uMolhaObj por malha.
+  Molhado escurece a base, poça (ruído em xz, só em chão plano) mistura
+  reflexo do céu e das luzes, pingos() faz os anéis na normal.
+  Filtro de tela: FiltroGL (WebGL próprio, 1 passe) em core.js, com
+  FILTROS (estilos) e filtroParams. Game.filtroDesenha roda depois do
+  render: cria o canvas rune-filtro entre o jogo e o HTML (z-index 1),
+  deixa c2 e c3 com opacidade 0 e junta os dois no shader. O surto de
+  rune.falhaTela soma em croma, ruído, tremida, faixa e piscar. Editor:
+  VIEW.filtroPip (3D lê o cv3 no mesmo quadro; 2D usa uma cópia do cv2
+  antes dos desenhos do editor).
+  Testes: hosttest/filtro.js e chuva3d.js.
+
+Ferramentas da 1.23.0:
+  core.js: COMP.vigia + vigiaState/vigiaNome/vigiaPan/vigiaCam/vigiaVe/
+  vigiaFiltro (funções soltas, exportadas pro editor). Game.vigiaRender()
+  roda antes do render: só filma câmera usada no último segundo
+  (texViva("cam:Nome") marca st.uso) ou a da tela (vigiaTela). Cada
+  resolução tem um R3D.Renderer próprio (this.r3v), as opções de
+  render saem de Game.opcoes3(L, world, cam, base), a mesma do render
+  normal. A câmera da tela é desenhada no c2 por cima do mundo e o 3D
+  base não é renderizado enquanto ela está na tela.
+  COMP.ronda + rondaRota/rondaTabela/rondaNivelDe/rondaBloqueado/
+  rondaState; Game.rondaAll(dt) roda antes do hierAll. Eventos saem
+  por Game.emit (Runas "Evento Personalizado" e aoEvento no script).
+  Editor: ed-view.js vigiaEd/vigiaEdFoto/vigiaPip (prévia, 8 qps) e
+  rondaLinhas (2D e 3D); ed-panels.js rondaPonto e os objetos prontos
+  vigia, monitor e inimigoRonda; HUD: item imagem com it.viva e
+  fx.viva (no editor, HUDED.vivaTeste). Exemplo: samples.js "turno".
+  Testes: hosttest/vigia.js, ronda.js, turno.js.
+
+Ferramentas da 1.22.9:
+  ed-grupos.js: multiObj(alvos) é um Proxy que lê o valor do principal e
+  escreve em todos (MULTI marca campo misto); INSP usa multiEnt e
+  multiComp quando ED.multi tem mais de um. BUSCA (filtro da lista),
+  GRUPO.trancar (e.trancado: hit2 e escolhiveis3 pulam), ALINHA e
+  GUIAS (localStorage rune:guias). core.js: COMP.seguirHTML +
+  seguirStep, mesh.brilhoVar + brilhoVarStep (m.brilhoFator multiplica
+  a cor no r3d.js), Game.portaStep() roda antes do render. HUD: canvas
+  c4 (rune-hud-topo) pra porCima, refW/refH, hudCaixas guarda { hd,
+  cx, rs, rox, roy } pro mouse (hudMouseLiga, hudAcao), globals
+  __texto/__existe pros {@seletor}. Texto de página com white-space
+  pre mantém os espaços. Testes: hosttest/multiedit.js, trava.js,
+  alinhar.js, moldegrupo.js, chuvaed.js, seguir.js, hudmouse.js.
+  SSITD: hosttest/sshud-build.js monta o Aviso e o Menu como HUD
+  nativo (teste: hosttest/sshud.js).
+
+Uma tradução:
+  ed-i18n.js tem uma linha por texto: o texto em português, um TAB e o
+  texto em inglês. No código, textos novos vão dentro de T('...').
+
+
+7. LANÇAR UMA VERSÃO NOVA
+
+  1) Mexa no código e teste abrindo dist/rune-engine.html
+     (python build.py).
+  2) Rode os testes (veja a parte 8).
+  3) Mude o número da versão:
+         python tools/versao.py 1.8
+     Ele troca a versão em todos os lugares: no editor, nos .exe, no
+     instalador e no LEIA-ME. Aceita qualquer número, como 1.10 ou
+     1.8.1.
+  4) Escreva o que mudou em "NOVO NA 1.8" no começo do LEIA-ME.txt.
+  5) python build.py --instalador
+  6) Teste o dist/RuneEngine-Instalador.exe e distribua.
+
+Pra pôr um jogo novo nos exemplos, coloque o .rune na pasta exemplos.
+Se quiser uma capa, coloque uma imagem 720x420 em art/ e ligue as duas
+em ed-app.js, na lista "known" (perto de "Exemplo instalado junto").
+A capa também precisa entrar em build.py, na linha com "res-alma".
+
+
+8. TESTES AUTOMÁTICOS
+
+Os testes abrem a Rune num navegador escondido e conferem se as coisas
+funcionam: jogar, física, panos, líquidos, importar modelos e mapas,
+sons, diálogos e mais. Pra usar:
+
+  cd testes
+  npm install
+  npx playwright install chromium
+  cd ..
+  python build.py
+  node testes/rodar.js
+
+Cada teste mostra as últimas linhas do que fez. "errors none" ou
+"erros: nenhum" quer dizer que deu certo. No fim aparece um resumo.
+Pra rodar um teste só:  node testes/rodar.js fps
+
+Os testes jogo-*.js recriam os jogos de teste dos exemplos (Alma de
+Musgo, Operação Areia, Caçador de Saque e Monstrinhos).
+
+
+9. PROBLEMAS COMUNS
+
+- "Pra gerar os .exe, instale o Go": instale o Go e abra um terminal
+  novo.
+- O Windows avisa que o .exe é desconhecido (SmartScreen): é porque o
+  .exe não tem assinatura digital paga. Clique em "Mais informações" e
+  depois em "Executar assim mesmo".
+- O build reclama de estilo: veja a parte 5. O arquivo e a linha
+  aparecem na mensagem.
+- Um teste falhou: rode só ele (node testes/rodar.js nome) e leia a
+  saída. Os testes salvam imagens .png na pasta testes, que mostram o
+  que aconteceu.

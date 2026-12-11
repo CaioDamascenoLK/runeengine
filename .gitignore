@@ -1,0 +1,9 @@
+dist/
+build/
+*.exe
+rune-engine.html
+node_modules/
+exemplos/
+__pycache__/
+*.pyc
+.DS_Store

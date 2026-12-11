@@ -1,0 +1,41 @@
+const { chromium } = require('playwright')
+const path = require('path')
+const W = ms => new Promise(r => setTimeout(r, ms))
+;(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const page = await (await browser.newContext({ viewport: { width: 1300, height: 820 }, locale: 'pt-BR' })).newPage()
+  const errs = []
+  page.on('pageerror', e => errs.push(e.message))
+  await page.goto(require('url').pathToFileURL(path.join(__dirname, '..', 'dist', 'rune-engine.html')).href)
+  await page.waitForSelector('#start.on')
+  await page.evaluate(() => newProject('3d'))
+  await page.waitForSelector('#start', { state: 'hidden' })
+  await page.evaluate(() => { window.__imp = new Promise(res => { const inp = document.querySelector('#fileIn'); inp.onchange = async () => res((await importFiles(inp.files)).length) }) })
+  await page.setInputFiles('#fileIn', [path.join(__dirname, 'assets', 'placa-normal.glb')])
+  await page.waitForSelector('#modalWrap.on .modal')
+  await page.click('#modalWrap .acts .pri')
+  console.log('made', await page.evaluate(() => window.__imp))
+  console.log(await page.evaluate(() => { const a = ED.P.assets.find(x => x.type === 'model'); return JSON.stringify(a.mats) }))
+  await page.evaluate(() => {
+    const m = scene().ents.find(e => e.c.mesh && e.c.mesh.shape === 'model')
+    Object.assign(m, { x: 0, y: 0.05, z: 0, sx: 3, sy: 3, sz: 3 })
+    Object.assign(m, { y: 0.3 })
+    const sol = scene().ents.find(e => e.c.light && e.c.light.tipo === 'sol')
+    if (sol) sol.c.light.power = 0.15
+    const luz = scene().ents.find(e => e.c.light && e.c.light.tipo !== 'sol')
+    Object.assign(luz, { x: 3.4, y: 0.9, z: 0 })
+    Object.assign(luz.c.light, { range: 12, power: 2.2, color: '#ffffff', sombra: false })
+    const chao = scene().ents.find(e => e.name === 'Chão')
+    if (chao) chao.active = false
+    select(null)
+    const c = VIEW.cam3(); c.t = [0, 0, 0]; c.dist = 7; c.pitch = 70; c.yaw = 0
+    VIEW.dirty = true
+  })
+  await W(900)
+  await page.screenshot({ path: path.join(__dirname, 'nrm-1-com.png'), clip: { x: 253, y: 124, width: 726, height: 495 } })
+  await page.evaluate(() => { const a = ED.P.assets.find(x => x.type === 'model'); a._n = a.mats.pedra.nrm; delete a.mats.pedra.nrm; VIEW.dirty = true })
+  await W(700)
+  await page.screenshot({ path: path.join(__dirname, 'nrm-2-sem.png'), clip: { x: 253, y: 124, width: 726, height: 495 } })
+  console.log('errors', errs.length ? errs.join('\n') : 'none')
+  await browser.close()
+})()

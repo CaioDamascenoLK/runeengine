@@ -1,0 +1,91 @@
+<div id="app">
+  <header id="top">
+    <button class="bicon mobile-only" id="bLeft" title="Cenas e objetos"></button>
+    <div class="brand" id="brand" role="button" tabindex="0" title="Voltar pra tela inicial"><img alt="" src="__LOGO64__"><b>Rune</b><span>Engine</span></div>
+    <nav class="menus">
+      <button class="mbtn" data-menu="projeto">Projeto</button>
+      <button class="mbtn opt" data-menu="editar">Editar</button>
+      <button class="mbtn" data-menu="exportar">Exportar</button>
+      <button class="mbtn opt" data-menu="ajuda">Ajuda</button>
+    </nav>
+    <input id="projName" spellcheck="false" aria-label="Nome do jogo">
+    <button class="bcmd" id="bCmd" title="Comandos: procurar e fazer qualquer ação do editor (Ctrl+K)"></button>
+    <i class="dirty-dot" title="Mudanças ainda não salvas em arquivo"></i>
+    <div class="playbar">
+      <span class="savest" id="saveState"></span>
+      <button class="bplay" id="bPlay" title="Jogar a cena aberta (F5)"></button>
+      <button class="bicon" id="bHere" title="Jogar daqui (F6): o jogador começa onde a câmera do editor está olhando"></button>
+      <button class="bicon" id="bPause" title="Pausar" disabled></button>
+      <button class="bicon" id="bStop" title="Parar (F5)" disabled></button>
+      <button class="bicon mobile-only" id="bRight" title="Inspetor"></button>
+    </div>
+  </header>
+  <aside id="left" class="panel">
+    <section id="scenesBox">
+      <div class="ph"><h2>Cenas</h2><button class="bsm" id="bAddScene" title="Nova cena"></button></div>
+      <div class="list" id="sceneList"></div>
+    </section>
+    <section id="hierBox">
+      <div class="ph"><h2>Objetos</h2><button class="bsm" id="bAddEnt" title="Novo objeto"></button></div>
+      <div class="busca-obj"><input id="entBusca" type="search" placeholder="Procurar objeto (nome, etiqueta, tipo)" spellcheck="false"></div>
+      <div class="list" id="entList"></div>
+    </section>
+  </aside>
+  <div class="split" id="s1"></div>
+  <main id="center">
+    <div class="tabs" id="mainTabs">
+      <button class="tab on" data-tab="scene"></button>
+      <button class="tab" data-tab="ui"></button>
+      <button class="tab" data-tab="hud"></button>
+      <button class="tab" data-tab="runas"></button>
+      <button class="tab" data-tab="anim"></button>
+      <button class="tab" data-tab="code"></button>
+      <button class="tab" data-tab="atelie"></button>
+    </div>
+    <div id="views">
+      <section class="view on" id="vScene">
+        <div class="vbar" id="sceneBar"></div>
+        <div id="sceneHost">
+          <canvas id="c3"></canvas>
+          <canvas id="c2" tabindex="0"></canvas>
+          <div class="vhint" id="vHint"></div>
+          <div class="vinfo" id="vInfo"></div>
+        </div>
+      </section>
+      <section class="view" id="vUI"></section>
+      <section class="view" id="vHud"></section>
+      <section class="view" id="vRunas"></section>
+      <section class="view" id="vAnim"></section>
+      <section class="view" id="vCode"></section>
+      <section class="view" id="vAtelie"></section>
+      <div id="playHost"></div>
+      <div class="playflag"><i></i>Jogando</div>
+    </div>
+    <div class="splith" id="s3"></div>
+    <div id="dock">
+      <div class="tabs" id="dockTabs">
+        <button class="tab on" data-dock="assets"></button>
+        <button class="tab" data-dock="console"></button>
+      </div>
+      <div class="dockb on" id="dAssets">
+        <div class="abar" id="assetBar"></div>
+        <div id="assetGrid"></div>
+      </div>
+      <div class="dockb" id="dConsole">
+        <div class="abar" id="consoleBar"></div>
+        <div id="console"></div>
+        <div class="cmd-linha" id="cmdLinha"></div>
+      </div>
+    </div>
+  </main>
+  <div class="split" id="s2"></div>
+  <aside id="right" class="panel">
+    <div class="ph"><h2 id="inspTitle">Inspetor</h2></div>
+    <div id="insp"></div>
+  </aside>
+</div>
+<div id="start"></div>
+<div id="modalWrap"></div>
+<div id="toasts" aria-live="polite"></div>
+<input type="file" id="fileIn" multiple hidden>
+<input type="file" id="projIn" accept=".rune,.json,application/json" hidden>

@@ -1,0 +1,12 @@
+const { chromium } = require('playwright')
+const path = require('path')
+;(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const page = await (await browser.newContext({ viewport: { width: 1300, height: 800 }, locale: 'pt-BR' })).newPage()
+  page.on('pageerror', e => console.log('ERR', e.message, (e.stack || '').split('\n').slice(0, 3).join(' | ')))
+  page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text()) })
+  await page.goto(require('url').pathToFileURL(path.join(__dirname, '..', 'dist', 'rune-engine.html')).href)
+  await new Promise(r => setTimeout(r, 3000))
+  console.log('start on:', await page.evaluate(() => !!document.querySelector('#start.on')))
+  await browser.close()
+})()

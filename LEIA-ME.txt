@@ -1,0 +1,1312 @@
+RUNE ENGINE 1.30.5
+==================
+
+Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
+ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
+Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
+
+
+NOVO NA 1.30.5
+- A barra de Objetos atualiza imediatamente ao apagar objetos da cena,
+  inclusive com busca ativa, seleções múltiplas ou listas longas.
+- Apagar uma seleção que inclui o pai e os filhos remove a hierarquia
+  uma única vez, com suporte a desfazer e refazer.
+
+NOVO NA 1.30.4
+- Colisores 3D acompanham a rotação e os deslocamentos locais da hitbox.
+  Paredes estáticas em modo Caixa usam as faces da caixa rotacionada.
+- Exemplo jogável e editável: Depois do Último Programa, terror 2D
+  com duas noites, câmeras e mascotes originais.
+
+NOVO NA 1.30.3
+- Na água de torneiras e baldes em 3D, as partículas próximas formam
+  uma superfície contínua, com transparência e brilho que variam
+  conforme a luz e o ângulo de visão. Gotas afastadas continuam soltas.
+- Para voltar ao desenho clássico num objeto, desative Superfície
+  contínua da água no componente Líquido do Inspetor.
+
+NOVO NA 1.30.2
+- Novos objetos Lago têm transparência conforme a profundidade, reflexos
+  que aumentam ao olhar de lado, ondas em várias escalas e espuma nas
+  margens. A chuva forma anéis na superfície.
+- Para atualizar um Lago antigo, ative Superfície de água no Inspetor,
+  em Malha 3D. Funciona em planos horizontais e sem textura aplicada.
+- A intensidade da espuma fica em Espuma nas margens. A espuma usa a
+  geometria sob o lago, como o fundo ou a rampa de uma margem rasa.
+
+NOVO NA 1.30.1
+- Na chuva 3D, as gotas variam em tamanho, brilho, velocidade e inclinação.
+  O rastro some aos poucos e a intensidade visível diminui à distância.
+- Os respingos nascem no ponto de impacto e se dispersam em arcos curtos,
+  com direções e durações variadas.
+
+NOVO NA 1.30.0
+- Perfil de desempenho 3D no menu Ajuda, com tempos de CPU por passe,
+  tempos de GPU quando o driver os oferece, percentis, draw calls e
+  triângulos submetidos. É possível baixar os dados como JSON.
+- Frustum mais leve, reaproveitamento de shaders compilados e menos
+  mudanças de buffers nas sombras. Os níveis de sombra e reflexo variam
+  de acordo com as mesmas opções de qualidade de antes.
+- Oclusão de caixas opacas e LOD adaptativo de esferas são opções da
+  cena 3D. O LOD altera a malha visível de esferas pequenas na tela.
+- A borda seca/molhada foi suavizada. Em Malha 3D, desmarque Bloqueia
+  chuva se um objeto decorativo não deve proteger o piso embaixo dele.
+
+NOVO NA 1.29.1
+- A borda entre o piso seco e o molhado tem uma transição suave.
+- No Inspetor, em Malha 3D, desmarque Bloqueia chuva em postes e outros
+  objetos decorativos para a chuva alcançar o chão abaixo deles.
+
+NOVO NA 1.29.0
+- Em Runas > Diagrama, ative Depurar fios e aperte F5. Os fios usados
+  acendem e os pinos mostram o último valor observado na instância
+  selecionada. Um travessão indica que o pino ainda não foi observado.
+  Passe o mouse sobre um valor abreviado para ler mais.
+
+NOVO NA 1.28.0
+- Sprite 3D (objeto pronto "Sprite 3D (personagem 2D)"): imagem 2D em
+  pé no mundo 3D que sempre encara a câmera, estilo Doom, Paper Mario
+  e Octopath. Com 4 ou 8 direções o desenho muda conforme o lado que a
+  câmera vê (os quadros de uma direção depois da outra: frente,
+  direita, costas, esquerda). Anima, faz sombra, pixel nítido, pés no
+  chão ou centro, recebe a luz da cena (iluminação plana, não fica
+  preto de costas pro sol) ou fica sempre claro. Clicar no desenho
+  escolhe o objeto. Feito pro Welcome to the Circus.
+- Modo retrô no Filtro de tela: estilos novos PS1 (pixels grandes,
+  cores de 15 bits, pontilhado, vértices tremendo e textura
+  deformando no 3D), 8 bits (poucas cores com pontilhado), Game Boy
+  (4 verdes) e Pixelado. No Personalizado dá pra misturar: pixels,
+  tons por cor, paleta (livre, Game Boy, cinza, âmbar), pontilhado,
+  vértices tremendo e textura deformando.
+- Navegação (componente novo e objeto pronto "Inimigo que persegue"):
+  o objeto acha o caminho sozinho desviando das paredes. Modos:
+  perseguir, fugir, ir até o alvo, andar à toa e parado. Velocidade
+  andando e correndo, alcance, "precisa enxergar" (parede esconde o
+  jogador), o que fazer quando perde o alvo (anda à toa, para ou
+  volta), largura do corpo e eventos ao ver, perder, alcançar e
+  chegar. Objetos Sólidos e corpos parados viram parede; degrau baixo
+  ele sobe; porta que some ou aparece muda o caminho na hora. No
+  editor, com o objeto escolhido, a cena mostra o caminho em verde até
+  o alvo e os pontos onde ele não passa. A Ronda ganhou "Desviar das
+  paredes" no modo Andar. Código: rune.irAte(obj, "Porta"),
+  rune.navegar(obj, { modo: "fugir", alvo: "Jogador" }),
+  rune.caminho(de, ate). Runas: Perseguir, Ir Até, Parar de Andar e
+  Navegação: Como Está.
+- Exemplo novo "Labirinto Retrô": labirinto com filtro PS1, lanterna,
+  e um fantasma Sprite 3D de 4 direções que procura você pelo
+  labirinto; ache a saída verde.
+- Benchmark: testes novos da navegação, do modo retrô e do Sprite 3D.
+
+NOVO NA 1.27.0
+- Reflexo de verdade: a Malha ganhou "Reflexo de verdade" (espelho,
+  água parada, piso polido) e "Ondular o reflexo" (água). A cena é
+  desenhada espelhada e aparece na superfície, com os objetos, o céu,
+  as nuvens e as luzes. O chão molhado da chuva e do Clima reflete
+  sozinho (as poças viram espelho de verdade). Objetos prontos novos:
+  Espelho e Lago (água parada). Até dois planos de reflexo por vez
+  (os maiores na tela); superfícies quase na mesma altura dividem o
+  mesmo reflexo.
+- Exportar modelo 3D (.glb) (menu Exportar, ou Ctrl+K "glb"): o
+  objeto selecionado (com os filhos) ou a cena toda vira um arquivo
+  .glb com malhas, materiais (cor, metal, rugosidade, brilho, vidro e
+  transparência), texturas embutidas (já com o jeito que a Rune cobre:
+  pelo tamanho, alinhada com o mundo ou pintura) e luzes. Abre no
+  Blender, Godot, Unreal e Unity (com glTFast). Formas iguais com o
+  mesmo material viram uma malha só repetida, então o arquivo fica
+  pequeno. Conferido com o validador oficial do glTF.
+- Gerar durante o jogo: rune.gerar("Cidade", { semente: -1 }) refaz a
+  cidade, floresta ou pedras com outra semente com o jogo rodando
+  (fase nova a cada partida). Runa "Gerar de Novo".
+- Exemplo "Cidade com Clima": G gera outra cidade com o jogo rodando, e
+  a rua molhada na chuva reflete os carros, os postes e as janelas.
+- Benchmark: testes novos do reflexo (espelho, lago e chão molhado) e
+  do exportar .glb (abre de volta); a lista "ainda não dá pra testar"
+  acabou.
+
+NOVO NA 1.26.0
+- Clima e hora do dia (objeto pronto "Clima e hora do dia"): o dia
+  passa sozinho com sol nascendo e se pondo, céu que muda de cor
+  (azul, dourado, rosa no pôr do sol, noite com estrelas e lua), e o
+  tempo muda: Limpo, Algumas nuvens, Nublado, Chuva, Tempestade (com
+  relâmpago que clareia a cena e trovão) e Neblina, com transição
+  suave de um pro outro. Nuvens de verdade no céu, andando com o
+  vento. O Clima comanda a luz Sol da cena (posição, cor e força; de
+  noite vira luz da lua), a neblina, a luz ambiente, a chuva no mundo
+  com chão molhado e o vento: tudo que tem "Balançar" na Malha (árvore,
+  grama, bandeira) se inclina pro lado do vento, com rajadas.
+  Campos: hora, quanto dura um dia, de que lado o sol nasce, altura do
+  sol, tempo, "muda sozinho" (e quais tempos podem aparecer), vento,
+  direção, rajadas, nuvens, neblina, estrelas, luz da lua, relâmpago,
+  som do trovão e a hora que as luzes da cidade acendem e apagam.
+  No editor dá pra ver o dia passar (botão no Inspetor).
+  Luz: "Acende só de noite" (poste). Malha: "Brilho só de noite"
+  (janela, letreiro) e o modo de textura "Luz" (a parte transparente
+  da textura acende de noite: janelas acesas).
+  Código: rune.clima("tempestade"), rune.clima({ hora: 19 }),
+  rune.clima({ tempo: "chuva", imediato: true }), rune.hora(). Eventos
+  "anoiteceu", "amanheceu" e "climaMudou". Runas "Mudar o Clima" e
+  "Clima Agora".
+- Geradores com semente (objetos prontos "Cidade (gerada)", "Floresta
+  (gerada)" e "Pedras (geradas)"): a mesma semente sempre dá o mesmo
+  resultado. A cidade tem ruas com faixa e faixa de pedestre,
+  calçadas, praças, prédios de três estilos (moderno, vidro, tijolo)
+  mais altos no centro, com janelas que acendem de noite, telhado,
+  torre, antena com luz vermelha e caixa d'água, postes que acendem,
+  árvores e carros estacionados. Campos: quarteirões, tamanho do
+  quarteirão, largura da rua, altura dos prédios, densidade, praças,
+  estilo, janelas acesas, postes, árvores, carros e colisão. A floresta
+  tem pinheiros, árvores de copa redonda ou de outono e pedras; as
+  pedras têm formatos diferentes. Tudo que o gerador cria são objetos
+  normais (dá pra mexer, apagar, trocar a textura). Botões: Gerar de
+  novo, Outra semente e Soltar (vira objetos normais de vez).
+- Exemplo novo "Cidade com Clima": cidade gerada com o dia passando e
+  o tempo mudando sozinho, relógio na tela, 1 a 6 trocam o tempo, N
+  pula 6 horas, T acelera o tempo, W A S D pra andar pela rua.
+- O benchmark ganhou o teste dos geradores (mesma semente, mesmo
+  resultado; pedras sem malha estragada) e duas capturas novas (cidade
+  de noite e tempestade).
+- Benchmark da Rune (Ajuda > Benchmark da Rune, ou Ctrl+K e
+  "benchmark"): testa a Rune no seu computador e dá uma nota de 0 a
+  100 em seis partes: Estabilidade (20), Desempenho (20), Qualidade
+  visual (20), Precisão geométrica (15), Usabilidade (15) e
+  Compatibilidade (10). Testa criar 100 objetos, desfazer e refazer 50
+  vezes, salvar, fechar e reabrir igual, a cópia de segurança, extrusão
+  de face e aresta, achar e consertar malha estragada, 21 operações só
+  com o teclado, a busca do Ctrl+K, o tempo pra escolher objeto, o
+  shader completo, exportar em HTML e se cada efeito (sombra, material,
+  céu, chuva, água, câmera de vigilância, cardume) desenha sem erro.
+  Escala: o modo Rápido vai até 1.000 objetos, o Completo até 10.000,
+  medindo quadros por segundo no editor e no jogo, tempo de uma ação,
+  salvar, abrir e memória. Seu projeto fica guardado e volta no final.
+  Mostra capturas de cada efeito pra você julgar a beleza (isso nenhum
+  programa consegue medir sozinho), guarda o histórico das notas e
+  salva o relatório em HTML.
+- Verificar e consertar malha (botão na Malha editável, e comandos
+  "Verificar geometria" e "Consertar geometria" no Ctrl+K): acha
+  vértices duplicados, faces quebradas, faces viradas ao contrário,
+  malha do avesso, vértices soltos e arestas com mais de duas faces, e
+  conserta com um clique (Ctrl+Z desfaz).
+- Muito mais rápida com cena grande:
+  - objetos com a mesma forma e o mesmo material são desenhados todos
+    de uma vez (instâncias); com 5.000 objetos o quadro ficou 3 vezes
+    mais rápido e as chamadas pra placa de vídeo caíram de 295 mil pra
+    menos de mil;
+  - o que está fora da câmera não é desenhado;
+  - a lista de objetos só monta as linhas que aparecem na tela (com
+    1.000 objetos a lista redesenha em 7 ms em vez de 62);
+  - escolher um objeto, desfazer e ações em geral ficaram bem mais
+    leves com milhares de objetos;
+  - o desfazer agora guarda até 150 passos ou 300 MB, o que vier
+    primeiro (antes cena grande ficava com só 40).
+- A busca do Ctrl+K acha os comandos pelo nome em português mesmo com
+  a Rune em inglês, e acha também os itens do menu (exportar, salvar,
+  abrir, atalhos).
+
+NOVO NA 1.25.0
+- Embaixo d'água (componente novo, e objeto pronto "Água"): quando a
+  câmera está abaixo da altura do objeto Água, a cena vira fundo do
+  mar. Raios de sol atravessando a água (luz de verdade no volume, que
+  converge quando você olha pro sol), luz dançando no fundo
+  (cáusticas) na areia, nas pedras e em tudo que está embaixo d'água,
+  a superfície vista de baixo ondulando, com a janela de céu e o sol
+  lá em cima e o resto espelhando o fundo, a cor da água mudando com
+  a direção do olhar e com a profundidade, e o vermelho sumindo com a
+  distância como no mar de verdade. Campos: cores da água rasa e
+  funda, até onde dá pra ver, quanto escurece com a profundidade,
+  força e tamanho das cáusticas, força dos raios, ondas, velocidade e
+  a cor e força da luz do sol. O nível do mar é a altura do objeto:
+  suba ou desça ele. Os raios vêm da luz Sol da cena. Funciona no
+  editor também. Código: rune.agua({ raios: 2 }) e rune.debaixoDagua().
+- Cardume (componente novo, e objeto pronto "Cardume de peixes"):
+  peixes nadando juntos em volta do objeto, desviando um do outro e
+  andando em grupo. Quantidade, raio, velocidade, tamanho, duas cores,
+  brilho e um modelo seu no lugar do peixe pronto (serve pra pássaros
+  e morcegos também).
+- FPS: jeito de andar "Nadar" (anda pra onde olha, Espaço sobe, Ctrl
+  desce, com o embalo da água).
+- Malha: "Balançar" faz o objeto ondular de baixo pra cima (alga,
+  grama, bandeira).
+- Partículas: Bolhas e Plâncton no mar.
+- Exemplo novo "Fundo do Mar": recife com areia em dunas, pedras,
+  corais, algas balançando, dois cardumes, bolhas e um mergulhador pra
+  nadar e olhar pro sol.
+
+NOVO NA 1.24.0
+- Chuva de verdade no 3D: o componente Chuva ganhou o modo "No mundo
+  3D" (é o padrão do objeto Chuva em cena 3D). As gotas caem no mundo
+  em volta da câmera, param no primeiro teto ou chão (embaixo de
+  telhado não chove) e respingam onde batem. O chão molha: escurece,
+  ganha brilho e reflexo das luzes, faz poças que refletem o céu e
+  anéis de pingo nas poças. Paredes molham um pouco, e o que está
+  coberto fica seco. Quando a chuva para, tudo seca sozinho no tempo
+  que você escolher. Novos campos: Quanto molha o chão, Poças,
+  Segundos pra secar, Já começa molhado e Raio das gotas. Na Malha,
+  "Molha na chuva" desliga a chuva num objeto (telas e luzes acesas
+  já não molham). Os modos "Na tela" e "Na textura" continuam iguais.
+- Filtro de tela (componente novo, e objeto pronto em + Objetos):
+  fita VHS, TV de tubo (CRT), câmera de segurança, filme velho ou
+  personalizado, com força de 0 a 1. É um passe de shader na tela
+  toda (3D, 2D e HUD): curvatura, cores separadas, linhas, grade de
+  fósforo, ruído, tremida com faixa de tracking, faixa clara rolando,
+  cor borrada, desbotar, tom, contraste, brilho, cantos escuros e
+  piscar. "Ajustar à mão" começa o Personalizado a partir do estilo.
+  No editor, escolher o filtro mostra a prévia no canto da cena.
+  Código: rune.filtro("crt"), rune.filtro(false), rune.filtro({ curva:
+  1 }) e rune.falhaTela(0.5, 1) pra um chiado de susto (funciona até
+  sem filtro). Runas: Filtro de Tela e Falha na Tela. O HTML da página
+  e o HUD "por cima da página" ficam fora do filtro.
+- Câmera de vigilância: campo novo "Brilho da imagem".
+- Exemplo "Turno da Noite": agora com filtro VHS leve e chiado quando
+  o urso pega.
+
+NOVO NA 1.23.0
+- Câmera de vigilância (componente novo, e objeto pronto em + Objetos):
+  filma a cena 3D em baixa resolução, com estática, linhas de TV,
+  imagem tremendo, cor desbotada, tom, brilho, cantos escuros e o
+  carimbo com nome, REC e relógio. Pode girar sozinha de um lado pro
+  outro e ficar "sem sinal". O vídeo aparece:
+  * num objeto 3D: Malha > Textura viva "cam:Nome" (tem o objeto
+    pronto "Monitor de câmera");
+  * no HUD: Imagem > Vídeo ao vivo;
+  * na tela toda: rune.verCamera("Cam 1") (o HUD fica por cima;
+    rune.verCamera(null) volta).
+  No editor, escolher a câmera mostra a prévia do vídeo no canto da
+  vista, e os monitores já mostram o vídeo sem dar Play. Câmera que
+  ninguém está vendo não gasta nada.
+  Código: rune.verCamera, rune.cameraVista, rune.listaCameras,
+  rune.sinalCamera, rune.vistoNaCamera. Runas: Ver Câmera de
+  Vigilância, Sinal da Câmera, Visto na Câmera.
+- IA de ronda (componente novo, e objeto pronto "Inimigo com rota"):
+  o inimigo anda por uma rota de objetos da cena (um nome por linha;
+  "A | B" sorteia; a última linha é a porta). A cada intervalo sorteia
+  de 1 a 20 e anda se der até o nível de IA, igual ao FNaF. O nível
+  vem de uma tabela por noite (1:2, 2:5...) mais um tanto por hora,
+  lidos das variáveis noite e hora. Na porta ele espera e ataca
+  (manda um evento) se a variável da porta não estiver ligada; se
+  estiver, volta pro começo, recua um ponto ou fica esperando. Pode
+  pular de ponto em ponto ou ir andando, não andar enquanto aparece
+  na câmera da tela, e dar estática na câmera quando some ou aparece.
+  No editor, a rota aparece desenhada na cena (números e a porta em
+  vermelho) e o botão "Pôr um ponto novo na rota" cria o próximo ponto.
+  Código: rune.ronda(obj) e rune.ronda(obj, { nivel, ponto,
+  reiniciar, on }). Runas: Ronda Onde Está, Mudar Nível, Mandar pro
+  Ponto.
+- Exemplo novo "Turno da Noite": escritório com monitor, três câmeras,
+  um urso com rota e a porta. TAB abre o tablet, 1 2 3 trocam de
+  câmera, E fecha a porta, sobreviva até as 6 AM.
+- Inspetor da Malha: "Textura viva suave" e os campos de "Brilho
+  segue variável" só aparecem quando valem.
+
+NOVO NA 1.22.10
+- Pincel do terreno com a mesma força em PC lento (antes, abaixo de
+  20 quadros por segundo, levantar, abaixar e pintar ficavam mais
+  fracos).
+
+NOVO NA 1.22.9
+- Inspetor com vários objetos: com mais de um selecionado, o Inspetor
+  edita todos de uma vez. Campo com valores diferentes mostra "—";
+  arrastar um número soma a mesma diferença em cada um. Dá pra
+  adicionar ou tirar um componente de todos juntos.
+- Lista de objetos: busca por nome (sem ligar pra acento; Enter
+  seleciona o que achou) e cadeado pra trancar objetos (trancado não
+  é clicado nem arrastado na cena, mas continua no jogo).
+- Alinhar e distribuir: botões no cartão da seleção (esquerda,
+  centro, direita, topo, meio, base, distribuir na horizontal e na
+  vertical). Guias de encaixe aparecem ao arrastar perto da borda ou
+  do centro de outro objeto (liga e desliga em Ctrl + K, "Guias").
+- Grupo vira molde num clique ("Virar molde" no cartão do grupo ou
+  "Agrupar e virar molde" no botão direito).
+- A chuva e as texturas vivas (html:#id) agora aparecem no editor,
+  sem precisar dar Play.
+- Ferramentas de porte de jogo HTML: componente "Seguir elemento da
+  página" (um plano 3D copia a posição, o giro e a imagem de um
+  elemento da página, já convertendo px pra unidades) e, na Malha,
+  "Brilho segue variável CSS" (a cor escurece junto com uma variável
+  tipo --lamp).
+- HUD: "Por cima da página HTML", "Tamanho de referência" (o HUD
+  escala igual a um palco 1600x900), "Ao clicar" em qualquer peça e
+  "Ação de cada opção" no menu (clicar: seletor, cena: Nome,
+  evento: nome, var: x = 1, js: código; passar o mouse num menu
+  escolhe a opção). Textos podem ler a página com {@seletor} ou
+  {@seletor|atributo}, condições aceitam @seletor, !@seletor, && e
+  ||. Texto ganhou espaço entre letras, brilho e quebra de linha;
+  painel ganhou faixa na esquerda.
+- Correção: texto do HUD centralizado ou à direita com espaço entre
+  letras não é mais cortado no fim.
+
+NOVO NA 1.22.8
+- Seleção de vários objetos: Shift ou Ctrl + clique soma ou tira da
+  seleção, na cena e na lista de objetos (na lista, Shift + clique
+  escolhe a faixa toda). Shift + arrastar num lugar vazio da cena
+  seleciona com uma caixa. Ctrl + A seleciona tudo. Arrastar move
+  todos juntos (girar e escalar pelo gizmo 3D também vale pra todos),
+  as setas empurram todos, Del apaga e Ctrl + D duplica todos.
+- Grupos: Ctrl + G junta os selecionados num grupo que move, gira e
+  escala como um só (no 2D o grupo ganha a caixa com as alças em volta
+  de tudo). Clicar em qualquer parte escolhe o grupo inteiro; dois
+  cliques entram no grupo pra mexer numa parte só; clicar fora sai.
+  Ctrl + Shift + G desfaz o grupo. Grupos podem ficar dentro de
+  grupos, e no jogo eles continuam funcionando (são objetos com
+  filhos). Também no menu do botão direito e nos comandos (Ctrl + K:
+  "Agrupar objetos", "Desfazer grupo").
+
+NOVO NA 1.22.7
+- Ferramenta de chuva: objeto pronto "Chuva" (2D e 3D) e componente
+  Chuva. Chove na tela toda ou na textura de um objeto 3D (janela,
+  vidro, TV: objeto pronto "Vidro com chuva"). Dá pra ajustar
+  quantidade, vento, velocidade, tamanho, cor, camadas de
+  profundidade, desenho em riscos ou em pixel, respingos no chão e
+  relâmpagos com som de trovão. No código: rune.chuva(true, {...}),
+  rune.relampago(1) e rune.clarao().
+- Malha 3D: "Partes transparentes da textura" agora tem Suave (vidro,
+  brilho, fumaça, chuva, bordas macias) e Somar luz (brilho, fogo,
+  holograma), além de Recortar. As coisas transparentes são
+  desenhadas de trás pra frente.
+- Textura viva aceita qualquer elemento da página: escreva
+  html:#id no campo e a Rune copia o elemento (com animações e
+  estilos do momento) várias vezes por segundo. No código,
+  rune.texturaHTML("nome", "#id", { fps, escala, margem }).
+- Textura viva só é reenviada pra placa de vídeo quando muda.
+- Corrigido: uma malha só com textura viva (sem imagem) repetia a
+  textura pelo tamanho do objeto em vez de esticar uma vez.
+- Some Shifts in the Dark: o Escritório 4B em Rune 3D ficou igual ao
+  original. Gerador, monitor, telefone, painel da cortina, placa EXIT,
+  ursos e criaturas são copiados do jogo ao vivo (piscadas incluídas);
+  paredes e móveis escurecem com a lâmpada pela mesma conta do jogo;
+  o corredor é pintado com a luz do desenho original e projetado pra
+  cair no mesmo lugar da tela; lá fora tem o poste piscando, o brilho
+  dele e a chuva (feita com a ferramenta nova); clarão de relâmpago,
+  faísca do cabo e goteira acompanham o jogo.
+
+NOVO NA 1.22.6
+- Textura viva: na Malha 3D, o campo "Textura viva" usa um canvas
+  como textura que muda a cada quadro. Aceita um canvas da página
+  (#id) ou um nome registrado no código com
+  rune.texturaViva("nome", canvas). Bom pra portar jogos HTML que
+  desenham em canvas (criaturas, telas, monitores) pra dentro do 3D.
+- Corrigido: o 3D desenhado dentro da página ("Desenhar o 3D dentro
+  de") saía esticado quando a janela não tinha a mesma proporção do
+  jogo, ou com a escala do Windows em 125%. Agora o canvas sempre tem
+  a proporção do elemento.
+- Prévia no editor: cada cena pode ter uma imagem de prévia
+  (Inspetor da cena, em "Telas da página"). O editor mostra essa
+  imagem no lugar do HTML cru. E uma cena cuja tela o jogo monta por
+  código não mostra mais outra tela no lugar (como o aviso de
+  conteúdo).
+
+NOVO NA 1.22.5
+- Editor: numa cena 3D que desenha dentro da página ("Desenhar o 3D
+  dentro de"), a prévia do HTML não cobre mais a vista 3D. Antes a
+  tela do jogo tampava tudo e parecia que o 3D não existia.
+- Editor: a vista 3D mostra junto as camadas 3D da cena (as que ficam
+  por cima e as que ficam por baixo), só pra referência; pra mexer
+  nelas, abra a cena delas.
+- Cena 3D pode guardar onde a vista do editor começa (camEditor).
+
+NOVO NA 1.22.4
+- 3D dentro da página: novo ajuste "Pixelado (divide a resolução)" na
+  cena. Com 2 ou 3, o 3D é desenhado em resolução menor e ampliado
+  sem borrar, no estilo retrô.
+- A grade do chão (1.22.3) aparece por cima do chão da cena, como em
+  outros editores. Pra ver o chão limpo, desligue no botão "Chão" ou
+  com Shift + G.
+
+NOVO NA 1.22.3
+- Corrigido: ao apertar Parar, a música de um jogo HTML importado
+  continuava tocando. Agora o Parar cala também o áudio do próprio
+  jogo (new Audio, <audio> e AudioContext).
+- Grade do chão no 3D infinita: ela acompanha a câmera, some aos
+  poucos no horizonte e marca os eixos X (vermelho) e Z (azul).
+  Liga e desliga no botão "Chão" da barra da cena, com Shift + G ou
+  pelo comando "Mostrar ou esconder a grade do chão (3D)". A Rune
+  lembra a escolha.
+- 3D dentro da página: numa cena 3D de um jogo HTML importado, o
+  Inspetor tem "Desenhar o 3D dentro de" e "Antes do elemento". O 3D
+  da Rune passa a ser desenhado no meio dos elementos da página (por
+  exemplo: paredes da Rune, depois o corredor em HTML, depois os
+  móveis da Rune numa camada). Os cliques continuam indo pro HTML.
+- Telas "Por cima das outras" agora entram como camada sobre a cena
+  atual em vez de trocar de cena. A pausa aparece por cima do
+  escritório e o 3D continua rodando atrás dela.
+
+NOVO NA 1.22.2
+- Telas da página: um jogo HTML importado pode ser dividido em cenas
+  da Rune sem quebrar nada. Botão "Dividir a página em cenas" no
+  Inspetor da cena (ou Ctrl+K > Dividir a página em cenas). A Rune
+  acha as telas que o jogo esconde com a classe "hidden" e cria uma
+  cena pra cada uma.
+    - A página continua inteira no jogo. Quando o jogo mostra uma
+      tela, a cena da Rune troca sozinha (e a música não para).
+    - rune.cena("Menu") mostra a tela da cena e esconde as outras.
+    - Cada cena tem: as telas (seletores CSS, um por linha), a
+      prioridade, "Por cima das outras" (bom pra pausa) e um código
+      que roda quando você entra direto nela. Assim, Jogar (F5) com
+      a cena "Escritório 4B" aberta já começa uma noite.
+    - No editor, abrir uma cena mostra a tela dela na vista.
+- Enquanto o jogo roda, um ponto vermelho na lista de Cenas mostra
+  em que cena ele está.
+
+NOVO NA 1.22.1
+- Corrigido: na 1.22 a cena 3D ficava toda preta em muitos PCs com
+  Windows (o shader passava do limite de texturas da placa). Agora
+  a Rune também se adapta sozinha se a placa recusar o shader, em
+  vez de ficar preta.
+
+NOVO NA 1.22
+- Terreno (Rune World): Adicionar > Terreno cria um chão com morros
+  de 64 x 64 metros, já pintado de grama, terra e pedra.
+    - Relevo (tecla B com o terreno escolhido): Levantar (Ctrl
+      abaixa), Suavizar, Aplainar (nivela na altura do clique, bom
+      pra estradas), Ruído e Degraus (terraços). Segure parado pra
+      subir mais. Teclas 1 a 5 trocam o pincel.
+    - O pincel é em metros e o anel acompanha o morro. [ e ] mudam
+      o tamanho (ou Shift + roda), { e } a força, e o Inspetor tem a
+      dureza da borda. Caneta com pressão funciona.
+    - Gerar relevo: Colinas, Montanhas, Dunas, Ilha, Planaltos em
+      degraus ou Plano, com altura, tamanho das formas e semente (a
+      mesma semente sempre dá o mesmo relevo). "Somar" junta com o
+      que já existe.
+    - Pintar o chão (tecla P): 4 camadas (Grama, Terra, Pedra e
+      Areia), cada uma com nome, cor e textura própria que se
+      repete pelo tamanho que você escolher. "Pintar pela
+      inclinação" põe pedra nas encostas, terra nos barrancos e
+      areia na beira da água sozinho.
+    - Vegetação (tecla V no modo terreno): Grama alta, Flores,
+      Arbusto, Árvore, Pinheiro e Pedra. Cada camada vira uma malha
+      só, então dá pra ter milhares de plantas sem pesar. Cor, cor
+      do tronco, tamanho, sombra, densidade e variação de tamanho.
+      As plantas acompanham o relevo quando você mexe nele.
+    - Objetos (tecla O): espalha cópias de um molde (casas,
+      inimigos, baús) com a distância que você quiser. Elas viram
+      filhos do terreno e continuam ligadas ao molde. Ctrl tira.
+    - Tamanho em metros e Detalhe (33, 65, 129 ou 257 pontos de
+      lado) no Inspetor. Mudar o detalhe mantém o relevo.
+    - Colisão exata: o Jogador FPS e o Herói 3D andam no morro, e os
+      tiros e o rune.raio batem no chão.
+    - Tudo dá pra desfazer com Ctrl+Z.
+- No código: rune.alturaTerreno(x, z) devolve a altura do chão (ou
+  null fora do terreno). Em inglês: rune.terrainHeight.
+- Comandos: terreno.editar, terreno.gerar, terreno.pintarAuto,
+  terreno.camada, terreno.vegetacao (espalha N plantas pelo terreno
+  todo) e terreno.sair.
+
+NOVO NA 1.21
+- Escultura 3D, o "barro" (sculpting, como no Blender):
+    - Tecla B num objeto 3D, ou o botão "Esculpir como barro" no
+      componente Malha. Em Adicionar, o objeto "Barro" já vem como
+      uma bola pronta pra esculpir.
+    - 8 pincéis (teclas 1 a 8): Empurrar, Argila, Inflar, Suavizar,
+      Aplainar, Pinçar, Vincar e Mover. Ctrl faz o contrário (afunda,
+      raspa, esvazia) e Shift suaviza com qualquer pincel.
+    - [ e ] mudam o tamanho (ou Shift + roda do mouse), { e } a força,
+      e o Inspetor tem Dureza da borda. Caneta com pressão funciona.
+    - Simetria em X, Y e Z (teclas X, Y, Z): o que você faz de um lado
+      aparece do outro.
+    - W divide a malha pra ter mais detalhe (até 150 mil faces), M mostra
+      a malha por cima e "Alisar tudo" tira os calombos.
+    - Objetos comuns (cubo, esfera…) viram malha esculpível sozinhos
+      ao entrar. O Ctrl+Z desfaz cada pincelada.
+    - Comandos: escultura.iniciar, escultura.pincel, escultura.dividir,
+      escultura.alisar, escultura.sair e modelagem.iniciar (Ctrl+K).
+- Modelagem com a interface nova:
+    - Barra em grupos (Escolher, Criar, Transformar, Malha, Ir pra)
+      com os botões apagados quando não há nada escolhido.
+    - Inspetor com a contagem do que está escolhido, Tudo, Inverter
+      (Ctrl+I), Crescer (+) e Nada, a lista de ferramentas com os
+      atalhos escritos e a posição do que está escolhido.
+    - Atalhos pra pular entre Modelar, Esculpir (B) e Pintar (P).
+- O 3D desenha malhas esculpidas bem mais rápido (sombreado liso).
+
+NOVO NA 1.20
+- Serrilhado das sombras 3D:
+    - Na cena: "Qualidade das sombras" com Baixa, Média (como era),
+      Alta e Ultra. Alta e Ultra usam mapas maiores e um filtro que
+      deixa a borda lisa, sem os dentinhos.
+    - Em cada Luz: "Borda da sombra", de dura a suave. Dura combina
+      com visual pixelado; suave dá sombra macia, de luz grande.
+- Corrigido: trocar a qualidade não apaga mais as sombras.
+
+NOVO NA 1.19
+- Animador: componente novo que troca as animações sozinho, por
+  estados, como o Animator da Unity. Serve pro 3D (animações do
+  esqueleto) e pro 2D (cada estado é uma imagem animada).
+    - Aba "Animador": os estados são caixas e as transições são
+      setas. Arraste da bolinha de um estado até outro pra ligar.
+      Dois cliques no vazio criam um estado.
+    - Cada seta tem condições (velocidade > 20, noChao, atacar…),
+      mistura em segundos e "só quando a animação acabar".
+    - Parâmetros automáticos, sem código: velocidade, vx, vy, vz,
+      noChao, tempo e acabou. Os seus podem ser número, sim/não ou
+      gatilho.
+    - "Montar o básico" acha as animações com nomes como parado,
+      andar, correr e pular (ou idle, walk, run e jump) e já liga
+      tudo. No 2D, também vira o sprite pro lado que ele anda.
+    - Jogando, o estado atual brilha, a barrinha mostra o tempo e os
+      parâmetros aparecem ao vivo. Dá pra disparar gatilho por ali.
+    - No código: rune.anim(este, "mirando", true), rune.anim(este,
+      "atacar") pra gatilho e rune.estadoAnim(este).
+    - Comandos: animador.basico, animador.estado,
+      animador.transicao (com a condição escrita, ex.:
+      "velocidade > 20, noChao") e animador.parametro.
+
+NOVO NA 1.18
+- O 3D agora roda em WebGL2 (quando o computador tem; se não, volta
+  sozinho pro WebGL1). Com isso, todas as 8 lâmpadas fazem sombra
+  em mais computadores.
+- Visual da cena 3D: no Inspetor da cena, seção "Visual", escolha um
+  perfil: Padrão Rune, Cartoon vibrante, Cinema, Noite fria, Sonho,
+  Terror, Retrô 32 bits, Filme antigo ou Sem efeitos. Com um perfil,
+  a imagem é feita em HDR, com:
+    - Luz: exposição, curva de tons (Rune, ACES, AgX, Fílmico) e
+      brilho (bloom) de dois tamanhos;
+    - Cor: contraste, saturação, temperatura, verde/magenta, e uma
+      cor pras sombras e outra pras luzes;
+    - Lente: vinheta, aberração, granulado e nitidez;
+    - Estilo: pixelizar e menos cores (com pontilhado, estilo PS1).
+  Dá pra mexer em tudo depois de escolher. "Antigo" deixa como era.
+- No jogo: rune.visual("noite") troca o perfil, rune.visual({
+  vinheta: 0.7 }) ajusta um valor e rune.visual(null) desliga.
+- Material das malhas 3D: Cartoon (como antes), Suave ou Realista
+  (PBR), com Metálico e Rugosidade. O metal reflete o céu da cena.
+- Física no Inspetor: tamanho, deslocamento e velocidade da colisão
+  em uma linha cada (X Y Z), em vez de nove linhas soltas.
+- Comando novo: cena.visual (Ctrl+K > "visual").
+
+NOVO NA 1.17
+- Rune Engine pro Linux: RuneEngine-1.17-linux.tar.gz. Extraia e rode
+  ./instalar.sh. Ela entra no menu de programas, e os arquivos .rune
+  passam a abrir nela com dois cliques. Também dá pra rodar o
+  ./RuneEngine direto, sem instalar.
+- Exportar > Jogo pra Linux (.tar.gz): o jogo vira um programa do
+  Linux. Extraia e dê dois cliques. Pra pôr no menu, use
+  ./NomeDoJogo --atalho
+- No Linux, a Rune e os jogos abrem numa janela própria do Chrome,
+  do Chromium, do Edge, do Brave ou do Vivaldi (inclusive os do
+  Flatpak e do Snap).
+
+NOVO NA 1.16
+- Projeto em pasta. No "Salvar como" (ou no primeiro Ctrl+S de um
+  projeto novo), escolha "Pasta do projeto". Fica assim:
+      Meu Jogo/
+        Meu Jogo.rune       <- abre com dois cliques, como antes
+        cenas/              <- uma cena por arquivo .json
+        codigo/             <- os módulos JS, abrem no VS Code
+        codigo/componentes/ <- os seus componentes
+        recursos/imagens/   <- .png (animação vira uma pasta
+                               com 01.png, 02.png...)
+        recursos/sons/      <- .mp3, .wav, .ogg
+        recursos/fontes/    <- .ttf, .otf, ou o .png da fonte
+                               de pixel
+        recursos/modelos/   <- .glb e .obj
+- O Ctrl+S só grava o que mudou. Num projeto de 20 MB, salvar
+  passa a gravar poucos KB.
+- Dá pra editar uma imagem ou um som em outro programa. Depois,
+  é só usar Projeto > Recarregar da pasta.
+- Funciona com git: as cenas e o código são texto.
+- Abrir: escolha o .rune normalmente (a Rune pede a pasta se
+  precisar), use Projeto > Abrir pasta de projeto, ou arraste a
+  pasta pra tela inicial.
+- O arquivo único .rune continua existindo pra mandar o projeto
+  pra alguém (Salvar como > Arquivo único).
+
+NOVO NA 1.15
+- Comandos (Ctrl+K, ou o campo "Comandos" no topo): procure e faça
+  qualquer ação do editor pelo nome. Criar objeto, abrir cena, pôr
+  componente, mudar um campo, criar HUD, etc. Os que pedem dados
+  abrem um formulário, e os últimos que você usou aparecem pra
+  repetir.
+- Linha de comando no Console: escreva, por exemplo,
+  objeto.criar cubo x=2 nome="Caixa". Use ? pra ver a lista, Tab
+  pra completar e as setas pra voltar no histórico.
+- Tudo que um comando muda dá pra desfazer com Ctrl+Z, e vários
+  comandos juntos (RuneEditor.grupo) viram um passo só. É a base da
+  Rune AI e dos plugins que vêm depois.
+- O Ctrl+Z agora também desfaz mudanças no HUD e nas camadas de
+  desenho.
+- Visual do editor:
+    - O Inspetor começa com o ícone, o nome e os componentes do
+      objeto, e o botão de ligar fica do lado do nome.
+    - Os nomes dos campos quebram em duas linhas em vez de cortar.
+    - Sliders e caixas de marcar com o visual da Rune.
+    - Sons aparecem como onda, com a duração, nos Recursos.
+    - Os ícones da lista de objetos têm cor por tipo (luz, câmera,
+      malha, sprite, som…).
+    - As dicas no canto da cena ficam legíveis em cima do 3D.
+
+NOVO NA 1.14
+- Sombras no 3D: todas as lâmpadas fazem sombra (até 8 luzes por
+  cena). Antes só as 3 mais perto da câmera faziam, e a quarta
+  atravessava os objetos. Cada sombra só tira a luz da lâmpada
+  dela, então com várias luzes as sombras ficam fraquinhas.
+- Toda luz tem "Força da sombra" (0 a 1), no 2D e no 3D.
+- HUD:
+    - Peça nova "Menu": a lista de opções com as setas ► ◄ na
+      escolhida e cor de travada. No código, rune.menu('sel', 4)
+      anda pelas opções e devolve "ok" no Enter.
+    - Animação "Flutuar sempre" (logo que balança na tela de
+      título).
+    - Posição e tamanho podem vir de uma variável, e as cores
+      podem usar {variável} (barra do chefe com a cor da fase).
+    - Barra com marcas (as fases do chefe).
+    - A borda dos painéis ficou nítida em pixel art.
+- Jogo de navinha:
+    - rune.laser(...): aviso piscando e depois o feixe. Estilos
+      feixe, raio e fogo. A bomba (rune.limparBalas) desliga os
+      lasers.
+    - Nave: mísseis teleguiados, tiro automático, opacidade do
+      tiro, o ponto que leva dano aparece no foco, espaço livre
+      no topo pro HUD, e "O jogador controla" (desligue pra cenas).
+    - A colisão das balas ficou menor que o desenho, como nos
+      bullet hells de verdade.
+    - Inimigo pisca branco quando leva tiro.
+- rune.pausar(true) congela o jogo e deixa os módulos e o HUD
+  rodando, pro menu de pausa.
+- rune.invencivel(obj, segundos) e rune.tocar(som, vol, loop,
+  intervalo).
+
+
+NOVO NA 1.13
+- Efeitos sonoros tocam pelo Web Audio: sem atraso e sem pesar
+  quando muita coisa atira ao mesmo tempo. O mesmo som repetido no
+  mesmo instante não empilha.
+- rune.volume('efeitos', 0.7) e rune.volume('musica', 0.5) mudam o
+  volume dos efeitos e da música separados (pra tela de opções).
+- Nave tem "Som do tiro". Inimigo tem "Som do tiro", "Som quando
+  leva tiro" e "Som quando morre", escolhidos nos Recursos, sem
+  código.
+
+
+NOVO NA 1.12
+- Pai e filho, como na Unity: arraste um objeto pra cima de outro na
+  lista da cena e ele vira filho. O filho acompanha o pai quando ele
+  anda, gira ou muda de tamanho, no editor e no jogo.
+    - A lista da cena virou uma árvore: a setinha esconde os filhos,
+      e arrastar pro espaço vazio da lista solta o objeto.
+    - No Inspetor tem o campo Pai. Se o pai tem esqueleto, dá pra
+      prender num osso (a espada acompanha a mão na animação).
+    - Apagar, duplicar e copiar pra outra cena levam os filhos junto.
+    - Moldes guardam os filhos: arrastar o molde pra cena ou criar
+      com rune.criar traz tudo montado.
+    - No código: rune.prender(arma, mao), rune.soltar(arma),
+      rune.pai(obj) e rune.filhos(obj). Destruir o pai destrói os
+      filhos.
+- Camadas de desenho no 2D: Fundo, Jogo, Frente e Efeitos (dá pra
+  criar, renomear e reordenar nas configurações da cena). Cada
+  objeto escolhe a camada no Inspetor, e a Ordem vale dentro da
+  camada.
+- HUD:
+    - Arraste as peças na lista pra mudar quem fica na frente.
+    - Grupos: peças dentro de um grupo andam, aparecem, somem e
+      tremem juntas.
+    - Moldura desenhada por você em volta de qualquer peça (os
+      cantos não esticam).
+    - Barra com imagem (cheia e de fundo) e barra inclinada.
+    - O HUD pode tremer junto com a tela e balançar quando a câmera
+      vira ou pula.
+
+
+NOVO NA 1.11
+- Componentes seus, como na Unity: você escreve o código uma vez e
+  coloca em quantos objetos quiser, e vários no mesmo objeto.
+    - Crie em Recursos > Novo componente, ou no Inspetor >
+      Adicionar componente > Novo componente.
+    - Os campos que você declara no código aparecem no Inspetor de
+      cada objeto, com o valor de cada um:
+        const campos = { vida: 10, cor: '#ff4060', alvo: tipo.objeto() }
+    - Tipos de campo: número, sim/não, cor, texto, lista
+      (tipo.lista), barrinha (tipo.faixa), objeto da cena
+      (tipo.objeto), imagem (tipo.imagem), som (tipo.som) e molde
+      (tipo.molde).
+    - rune.pegar(obj, 'Vida') pega o componente de outro objeto, pra
+      ler os campos e chamar as funções dele. rune.todosCom('Vida')
+      lista quem tem.
+    - Arraste o componente dos Recursos pra um objeto na cena.
+- Aba HUD: um editor só pro HUD do jogo, sem código.
+    - Peças: texto, ícones repetidos (corações pelas vidas), barra
+      (vida do chefe, poder, com gomos), imagem e painel.
+    - Cada peça fica presa num canto ou no meio da tela (âncora).
+    - Os textos mostram variáveis: {pontos:9} completa com zeros,
+      {tempo:mm:ss} vira relógio.
+    - "Mostrar quando" (ex.: chefe ou vidas > 0), aparecer suave,
+      e animação quando o valor muda (pulinho, piscar, tremer).
+    - Valores de teste pra ver o HUD cheio enquanto edita.
+    - O jogo só muda as variáveis (rune.vars.pontos += 10) e o HUD
+      acompanha. rune.hud('Nome', false) esconde.
+- Fontes de pixel: clique com o botão direito numa imagem com as
+  letras desenhadas e escolha "Virar fonte de pixel". O texto fica
+  nítido em qualquer tamanho, sem borrão.
+- As balas dos inimigos agora têm brilho e miolo branco, como num
+  bullet hell de verdade. A Nave aceita uma imagem pro tiro.
+- Os campos de cor aceitam transparência (#00000080).
+
+
+NOVO NA 1.10
+- Jogo de navinha (shmup / bullet hell) com dois componentes novos:
+    - Nave (jogador de tiro): anda com setas, WASD ou controle, Shift
+      deixa lento (foco), Z atira, Espaço dá dash e X solta a bomba.
+      Tem tiro em leque que abre com o poder, invencibilidade depois
+      do dano e raspão nas balas.
+    - Inimigo (de tiro): vida, pontos, movimento pronto (reto, onda,
+      entra-para-sai, à deriva, persegue) e padrão de tiro (mirado,
+      leque, anel, espiral), tudo sem código.
+- Balas leves: milhares na tela ao mesmo tempo, com colisão redonda.
+  No script: rune.bala, rune.anel, rune.leque, rune.mirado,
+  rune.balas, rune.limparBalas, rune.faiscas, rune.ferir e rune.vidaDe
+  (tudo na lista de comandos do editor de código).
+- A Nave recebe os eventos "dano", "raspou" e "bomba", e o Inimigo
+  recebe "morreu", em aoEvento(e, nome).
+- A lista de comandos do editor de código ganhou tocarEm (som com
+  posição), marca (marca de tiro na parede) e trocarModelo.
+
+
+NOVO NA 1.9
+- A Rune agora abre na janela dela, sem passar pelo Chrome ou pelo
+  Edge. Ela usa o WebView2, o motor do Edge que já vem no Windows 11 e
+  nos Windows 10 atualizados, mas como um programa próprio:
+    - não precisa ter Chrome instalado;
+    - F5 e Ctrl+R não recarregam mais a página sem querer;
+    - fechar no X com mudanças sem salvar pergunta se quer salvar.
+- Os jogos exportados em .exe também abrem numa janela própria, e a
+  tela cheia ocupa o monitor inteiro.
+- A Rune funciona 100% offline: as fontes da interface vêm dentro dela
+  (antes vinham da internet).
+- Plano B: se a janela própria não abrir, a Rune abre pelo navegador,
+  do jeito antigo. Também tem o atalho "Rune Engine (navegador)" no Menu
+  Iniciar (ou rode RuneEngine.exe --navegador).
+- Atenção: o "Continuar de onde parei" da tela inicial fica guardado
+  em cada janela. Na janela nova ele começa vazio. Se algum projeto seu
+  estava só ali, abra pelo atalho "Rune Engine (navegador)" e salve
+  como arquivo .rune.
+
+
+NOVO NA 1.8.1
+- O Counter-Strike agora vem num arquivo só dele, o
+  Counter-Strike-1.6.rune. Abra ele na Rune e ele pede a pasta do jogo.
+  O botão do CS saiu da tela inicial.
+- Consertado: no CS, a câmera não mexia com o mouse. A tela do placar
+  segurava o clique, então o mouse nunca travava no jogo.
+- A luz do sol do CS agora vem do próprio mapa (cor e direção).
+
+
+NOVO NA 1.8
+- Counter-Strike 1.6 dentro da Rune. Abra o arquivo
+  Counter-Strike-1.6.rune na Rune: ele pede a pasta do seu jogo e um
+  mapa. Pode ser a pasta "cstrike" ou a pasta do Half-Life inteira (com
+  "cstrike" e "valve" dentro, que traz todas as texturas).
+  A Rune monta um projeto com:
+    - o mapa com a luz original;
+    - as armas na mão, com animação e os sons de recarga;
+    - bots nos dois times, andando pelos caminhos do mapa;
+    - compra, rodadas, dinheiro, placar e marcas de tiro.
+  Os arquivos continuam sendo do seu jogo. O projeto fica só no seu
+  computador: não exporte nem compartilhe.
+  Controles:
+    - WASD anda, Shift anda devagar, Ctrl agacha;
+    - Espaço ou a rodinha do mouse pula;
+    - clique atira;
+    - o botão direito usa a luneta da AWP ou dá facada;
+    - R recarrega, 1/2/3 e Q trocam a arma;
+    - B abre a compra (escolha pelo número), Tab mostra o placar.
+- Importar modelos .mdl do Half-Life e do CS 1.6 (versão 10), com
+  textura, ossos e animações. Se o modelo vier com o arquivo "T" ou
+  "01" do lado, junte os dois.
+- Cilindro, esfera, cone e rosca agora batem pelo formato de verdade (a
+  mesa redonda não é mais quadrada).
+  A colisão tem estas opções:
+    - Automática: é o padrão;
+    - Caixa: continua pra quem quer a mais rápida;
+    - Nenhuma: deixa tiros e objetos atravessarem.
+  A ferramenta de hitbox mostra a forma redonda.
+- Jogador FPS:
+    - jeito de andar "Clássico, igual CS", com embalo no ar e bhop
+      (Shift anda devagar);
+    - agachar com Ctrl.
+- Escada de subir: componente novo. O jogador FPS sobe olhando pra cima
+  e apertando W, e Espaço solta da escada.
+- "Preso na câmera (arma na mão)", na Malha 3D: o objeto fica na frente
+  de tudo, preso na câmera, como a arma de um jogo de tiro.
+- Novidades pros scripts:
+    - rune.tocarEm(som, lugar): o volume e o lado mudam pela distância;
+    - rune.marca(ponto, normal, imagem): marca de tiro na parede;
+    - rune.trocarModelo(objeto, modelo): troca o modelo e as animações;
+    - rune.tocarAnimacao(obj, nome, { camada: 'osso' }): anima só daquele
+      osso pra baixo, pra correr com as pernas e atirar com o tronco.
+
+
+NOVO NA 1.7.2
+- Importar fonte ficou à vista: na lista de fontes do Texto (e da
+  Interface) tem "Importar arquivo de fonte (.ttf, .otf)…" e
+  "Fonte instalada no computador…". A segunda mostra as fontes que já
+  estão no seu Windows, cada uma escrita com ela mesma; a escolhida vai
+  junto no jogo exportado. O botão do lado da lista agora diz
+  "Importar".
+
+
+NOVO NA 1.7.1
+- Modelando (G, R e S) ou mexendo em ossos, o mouse não bate mais na
+  borda da tela, igual no Blender: ele some e você pode arrastar o
+  quanto quiser. Uma mira mostra onde ele está. Clique confirma e Esc
+  cancela, como antes.
+- Fechar a Rune (o X da janela) com mudanças sem salvar agora pergunta
+  antes. Antes isso só funcionava abrindo o rune-engine.html direto.
+
+
+NOVO NA 1.7
+- Importar modelo de .zip ficou esperto: jogue o .zip do jeito que veio
+  do Sketchfab, Kenney, itch.io ou Free3D e a Rune acha sozinha a
+  textura de cada material, mesmo quando o .mtl aponta pra pasta de
+  outro computador, quando o nome tem espaço, quando a extensão é outra
+  (.tga no .mtl e .png no zip), quando não tem .mtl, ou quando é zip
+  dentro de zip. Texturas PBR (BaseColor, Normal) entram no lugar certo
+  e as que a Rune não usa (Roughness, AO, prévias) ficam de fora.
+- A Rune agora lê texturas .tif, .dds e .psd.
+- Pacote com vários modelos (tipo os da Kenney): uma janela só, sem
+  repetir o mesmo modelo em .glb, .obj e .fbx, e eles ficam lado a lado
+  na cena. Na janela dá pra ver qual textura foi pra cada material e
+  trocar se precisar.
+- A Rune agora abre .fbx (o formato da Unity, do 3ds Max e do Maya):
+  malha, materiais e texturas, já em pé e em metros, mesmo quando o
+  arquivo é do 3ds Max (Z pra cima) ou vem com a textura dentro.
+  Ossos e animações do .fbx ainda não; pra isso use .glb.
+- Arquivo .dae, .blend, .3ds: a Rune explica como converter pra .glb.
+- Mapas gigantes (tipo o cs_office, com 1 milhão de triângulos) não
+  travam mais ao jogar: aparece "Preparando o mapa…" e em poucos
+  segundos dá pra jogar. Da segunda vez já está pronto. Os tiros nesses
+  mapas ficaram centenas de vezes mais rápidos.
+- Mapa de Counter-Strike ou Half-Life em .glb já vem na escala certa
+  (polegadas viram metros) e a câmera foca na parte principal do mapa.
+- Mapas com a luz já pintada na textura (como os "real light" do
+  Sketchfab) aparecem do jeito certo, sem luz em dobro.
+- Modelos .glb com partes espelhadas não ficam mais escuros.
+- Recursos: Ctrl ou Shift + clique escolhe vários, Ctrl + A escolhe
+  todos, e Delete apaga todos de uma vez.
+- Textura de caixote, poça, placa, porta, quadro: no Automático, a Rune
+  estica a imagem uma vez em cada face em vez de repetir. Ela percebe
+  pelo nome da imagem e pelas bordas transparentes. Dá pra mudar na
+  própria imagem: botão direito, "Em objetos 3D".
+- Sombras respeitam as partes transparentes da textura (folhas, poças,
+  grades).
+- Parar o jogo libera a memória de vídeo que ele usou.
+
+
+NOVO NA 1.6
+- Formas novas no 3D: Telhado (prisma), Rampa e Pirâmide, como as
+  formas prontas do Godot. A Rampa já vem sólida com colisão exata,
+  então dá pra subir andando nela.
+- Quatro jogos de teste vêm junto e aparecem na tela inicial, cada um
+  imitando um jogo famoso pra testar uma parte da engine:
+  Alma de Musgo (Undertale: diálogos, escolhas e batalha de desviar),
+  Operação Areia (CS: tiro em primeira pessoa, mira e munição),
+  Caçador de Saque (Borderlands: ondas de inimigos e armas no chão) e
+  Monstrinhos (Pokémon DS: grade, grama alta e batalha por turnos).
+- tools/versao.py aceita qualquer número de versão (1.9 -> 1.10,
+  1.6.1...) e refaz os recursos do .exe sozinho, sem programa extra.
+
+
+NOVO NA 1.5 (o melhor de cada engine)
+- Moldes, como os prefabs da Unity: botão direito num objeto, "Virar
+  molde". O molde aparece nos Recursos e dá pra arrastar pra qualquer
+  cena quantas vezes quiser. Mudou uma cópia? "Aplicar" deixa todas as
+  cópias iguais, e cada uma mantém a sua posição. No jogo,
+  rune.criar("Nome do molde", x, y) cria um novo, mesmo que ele não
+  esteja na cena.
+- Pós-processamento, como na Unreal: na cena 3D tem Vinheta,
+  Contraste, Saturação e Temperatura da cor, junto com o Brilho.
+- Jogar daqui, como no Roblox: F6 ou o botão do alfinete do lado do
+  Jogar. O jogador começa onde a câmera do editor está olhando, virado
+  pro mesmo lado. Bom pra testar um pedaço do mapa sem andar tudo.
+- Caixa de diálogo, como no RPG Maker:
+  rune.dialogo(["Sans: oi!", "Sans: quer ajuda?", "> Sim | Não"])
+  mostra a caixa com as letras aparecendo e uma voz pra cada
+  personagem, e devolve qual escolha o jogador fez. Também tem a runa
+  "Diálogo". Uma imagem com o nome do personagem vira o retrato dele.
+  Enquanto a caixa está aberta, o jogador fica parado.
+- Criar som, como o sfxr do PICO-8: nos Recursos, "Criar som" inventa
+  efeitos na hora (moeda, pulo, tiro, explosão, dano, power-up, clique
+  e passo). Cada clique faz um diferente; o que gostar, salva.
+- Movimento pronto, como os comportamentos do Construct: um componente
+  que faz o objeto oscilar, flutuar, girar, andar como bala, seguir ou
+  orbitar outro objeto, piscar ou sumir aos poucos, sem programar.
+- Depurador na tela, como no GameMaker: jogando no editor, F3 mostra
+  FPS, objetos, física, partículas e sons. No código:
+  rune.depurar(true).
+- Parallax, como no Godot: no Sprite, "Parallax" faz o fundo andar
+  mais devagar que a câmera e dá profundidade nos jogos 2D. 1 fica
+  parado na tela, 0,5 anda na metade da velocidade.
+
+
+NOVO NA 1.4
+- Céu de verdade nas cenas 3D. Na cena, escolha entre Crepúsculo roxo
+  (o novo padrão), Céu de dia, Pôr do sol, Noite estrelada, Nublado ou
+  uma Imagem 360°. O sol aparece no céu na direção da luz Sol da cena,
+  e a neblina pega a cor do horizonte.
+- Mapas do CS 1.6 trazem o céu deles: junte os arquivos do céu (ficam
+  em cstrike/gfx/env, tipo desertrt.tga, desertlf.tga...) com o .bsp
+  e a Rune monta o céu 360° sozinha.
+- Brilho (bloom): o que é muito claro (fogo, luzes, o sol, objetos com
+  brilho próprio) ganha um brilho suave em volta. Ajuste em "Brilho
+  (bloom)" na cena.
+- Relevo da textura: na Malha 3D, "Relevo da textura" faz tijolo,
+  pedra e madeira parecerem ter volume, usando a própria imagem.
+- Modelos .glb e .gltf que vêm com mapa de relevo (normal map) agora
+  usam esse relevo.
+
+
+NOVO NA 1.3
+- Mapas do Counter-Strike 1.6 e do Half-Life: arraste o arquivo .bsp
+  do mapa junto com os .wad (ficam nas pastas cstrike e valve do
+  jogo), ou tudo num .zip. A Rune monta o mapa com as texturas, a
+  colisão exata, o céu e um jogador FPS no ponto de nascer. Portas e
+  paredes especiais do mapa (func_door, func_wall...) entram paradas.
+- Luz pronta do mapa (lightmap): o mapa .bsp vem com a iluminação do
+  jogo original, com as sombras que o próprio mapa já tinha. Na Malha
+  3D dá pra desligar essa luz ou mudar a força dela.
+- Som no lugar: no componente Áudio, ligue "Só perto da fonte" e o som
+  só é ouvido por quem chega perto. Ele aumenta conforme você se
+  aproxima e vem do lado certo (esquerda ou direita). "Alcance" é até
+  onde o som chega e "Volume cheio até" é a distância em que ele está
+  no máximo. Com o objeto escolhido, uma esfera verde mostra o alcance.
+- Corrigido: em algumas pilastras e quinas (como no dust2), andar pra
+  frente atravessava a parede e jogava você pra fora do mapa.
+
+
+NOVO NA 1.2
+- Esqueleto e animação em 3D: escolha um objeto e aperte K (ou
+  "Esqueleto e animação" na Malha 3D). O botão Humano monta um
+  esqueleto inteiro no tamanho do modelo; Corrente serve pra rabo,
+  cobra, tentáculo; B cria ossos arrastando no modelo. Arraste as
+  juntas pra encaixar. A Rune calcula sozinha que parte da malha cada
+  osso mexe.
+- Pose e linha do tempo: em Pose, clique num osso, R gira e G move
+  (X, Y ou Z travam o eixo), I grava uma chave, M espelha a pose,
+  Espaço toca. Embaixo fica a linha do tempo: arraste pra escolher o
+  tempo, arraste as chaves pra mudar de lugar, botão direito apaga.
+- Animações prontas pro esqueleto humano: Parado, Andar, Correr,
+  Pular, Acenar e Soco (botão Prontas).
+- No jogo: "Animação ao começar" no componente Esqueleto, a runa
+  "Tocar Animação" e no código rune.tocarAnimacao(obj, "Andar"),
+  rune.pararAnimacao(obj) e rune.osso(obj, "mão.D") (posição da mão,
+  pra prender uma arma). Uma animação mistura com a outra suavemente.
+- Importar modelos .glb e .gltf (Blender, Sketchfab) com texturas,
+  ossos e animações prontas. Com um personagem escolhido, importar
+  outro .glb com o mesmo esqueleto (estilo Mixamo) só adiciona as
+  animações nele. FBX: converta pra .glb no Blender.
+- Importar .zip: arraste o zip com o modelo, o .mtl e as texturas em
+  qualquer pasta, e a Rune acha tudo. Vários modelos no mesmo zip
+  ficam cada um no lugar certo em relação aos outros.
+- Corrigido: modelos pequenos (personagens) às vezes entravam
+  deitados.
+
+
+NOVO NA 1.1
+- Corrigido: andar contra certas quinas de um mapa importado (como a
+  de_dust2) podia te jogar pra cima de paredes e pra fora do mapa. A
+  colisão pela malha agora ignora as emendas internas das paredes e
+  nunca deixa o jogador pular mais que um degrau de uma vez.
+- Descer rampas e escadas ficou liso: o jogador gruda no chão em vez de
+  ir quicando, e a câmera suaviza a subida e a descida dos degraus.
+- Corrigido: a luz do sol vazava numa linha fina onde a parede encontra
+  o teto ou o chão. As sombras do sol agora têm duas camadas (uma bem
+  detalhada perto da câmera e outra mais longe).
+- Líquidos com gotas menores e mais numerosas, e a simulação não
+  atravessa mais chão fino quando o líquido cai com força.
+- Pano 3D cobre melhor os objetos: não afunda nas quinas da caixa,
+  assenta certinho em esferas e em malhas com colisão exata, e tem
+  atrito (o pano fica em cima da mesa em vez de escorregar).
+- Mais ajustes no pano e na corda 3D: vértices na largura (o inspetor
+  mostra o total), firmeza, dureza pra dobrar (seda ou couro), peso,
+  atrito, resistência do ar, precisão e espessura.
+- Congelar o pano (ou a corda): deixe cair na cena e clique em
+  "Congelar o pano" no inspetor. Ele fica parado naquela forma e vira
+  uma malha sólida que bloqueia o jogador. Ctrl+Z desfaz.
+
+
+NOVO NA 1.0
+- Importar modelos e mapas 3D com as texturas: em Importar, escolha o
+  .obj junto com o .mtl e todas as imagens de uma vez (ou arraste tudo).
+  A Rune liga cada material à sua textura, lê .tga, e pergunta a escala
+  e se o modelo está "deitado" (Z pra cima, como mapas de CS e
+  Half-Life: escala 0,0254 deixa em metros). O mapa vira um objeto só.
+- Colisão pela malha: na Malha 3D, "Colisão: Malha exata" faz o objeto
+  sólido de verdade em cada parede, rampa e escada (o Jogador FPS sobe
+  degraus sozinho). O tiro e o rune.raio acertam as paredes do mapa.
+- Líquidos: Novo objeto > Água (torneira), Balde d'água ou Lava. Escorre,
+  enche recipientes, espirra e bate nos objetos sólidos. Tipos: água,
+  lava (brilha), gosma, óleo e mel. Funciona em 2D e 3D.
+- Pano e corda em 3D: Novo objeto > Pano ou Corda numa cena 3D. O pano
+  pode ficar preso em cima (cortina) ou num lado (bandeira) e balança
+  com o "Vento". A corda pode ser amarrada em outro objeto.
+
+
+NOVO NA 0.9
+- Corrigido: ficar em cima de um objeto (2D ou 3D) às vezes jogava o
+  jogador pra borda dele. Agora a colisão olha de que lado você veio.
+- Arredondar cantos, sem precisar modelar: na Malha 3D, "Arredondar
+  cantos" (largura) e "Curva do arredondado" (segmentos). Funciona no
+  cubo, cilindro, cone, rosca e malha editável, e fica igual em objetos
+  esticados.
+- Na modelagem, Ctrl+B arredonda as arestas escolhidas (ou todas as
+  quinas, se nada estiver escolhido): afaste o mouse pra arredondar
+  mais, roda do mouse ou 1-9 mudam os segmentos.
+- Pintar textura direto no modelo 3D: escolha o objeto e aperte P (ou
+  "Pintar textura no modelo" na Malha 3D). Pincel (B), Balde que pinta
+  a face (G), Conta-gotas (I), cor, tamanho ([ e ]) e força. Ctrl+Z
+  desfaz. A Rune monta o mapa sozinha e guarda a textura nos Recursos;
+  dá pra abrir no Ateliê. A textura que já estava no objeto (tijolo,
+  piso) vira o fundo da pintura. Depois de modelar mais, "Refazer mapa"
+  arruma as partes novas sem perder o que já foi pintado.
+
+
+NOVO NA 0.8
+- Sombras de verdade: paredes e objetos bloqueiam a luz, então a luz não
+  vaza mais pro outro lado. Funciona no 3D com luz de ponto, cone e sol
+  (até 3 luzes de ponto/cone com sombra ao mesmo tempo, as mais perto da
+  câmera, mais o sol) e no 2D com objetos marcados como "Sólido".
+  Desligue por luz ("Sombras" na Luz), por objeto ("Faz sombra" na
+  Malha 3D) ou na cena inteira ("Sombras" na cena).
+- Modelagem: modo aresta (tecla 2). Dois cliques numa aresta pegam o loop
+  inteiro (no modo face, a faixa de faces). Ctrl+R faz corte em loop:
+  passe o mouse numa aresta, a linha amarela mostra o corte, clique pra
+  cortar. E com arestas escolhidas puxa uma parede nova a partir delas
+  (dá pra fazer vasos e bordas a partir de uma face apagada).
+
+
+NOVO NA 0.7
+- Modelagem 3D estilo Blender: escolha um cubo, plano, cilindro, esfera,
+  cone ou rosca e aperte Tab (ou "Modelar" no Inspetor). Clique numa face
+  pra escolher (Shift soma, A pega tudo; 1 = vértices, 3 = faces).
+  E extruda, I afunda (inset), G move, R gira, S escala, W subdivide,
+  M junta vértices, N inverte a face, X apaga. Durante a ação, mexa o
+  mouse; X, Y ou Z travam o eixo; clique ou Enter confirma, Esc cancela.
+  Ctrl+Z desfaz. Botão direito abre o menu de modelagem. Tab sai.
+- A malha modelada vira "Malha editável": aparece no jogo, colide como
+  sólido e vai junto no .exe. "Suavizar" escolhe entre suave nas curvas,
+  facetado ou tudo suave.
+
+
+NOVO NA 0.6
+- Texturas no tamanho certo: num bloco esticado (parede, chão) a
+  textura repete pelo tamanho do objeto em vez de esticar. Em "Como a
+  textura cobre" dá pra escolher: pelo tamanho do objeto, alinhada com o
+  mundo (vários blocos emendam sem costura) ou esticada como antes.
+  "Tamanho da textura" diz quantas unidades cada repetição ocupa.
+- Texturas vistas de lado não tremem mais (filtro anisotrópico), e as
+  partes muito claras não estouram mais pro branco.
+- Sprites 2D ganharam "Repetir a imagem (não esticar)".
+- FPS: objeto "Jogador FPS" (Novo objeto). Clique trava o mouse, W A S D
+  anda, Shift corre, Espaço pula, clique atira com raio, mira na tela.
+  "Alvo de tiro" some quando leva tiro. Código: aoAtirar(e, alvo),
+  aoLevarTiro(e, quem), rune.mira(60), rune.raio(origem, direção).
+- Física mole em 2D: Gelatina, Pano e Corda (Novo objeto). A corda pode
+  ser amarrada em outro objeto. rune.empurrar(obj, x, y) dá um empurrão.
+
+
+NOVO NA 0.5
+- Aba Interface: editor visual de telas. Crie Texto (T), Botão (B),
+  Painel (P) e Imagem (I), arraste pra mover, puxe os quadradinhos pra
+  mudar o tamanho, dois cliques editam o texto. No Inspetor você muda
+  fonte, cor, fundo, borda, cantos, sombra e animação, e escolhe o estado
+  que está editando: Normal, Mouse em cima (hover) ou Apertado.
+  Tudo vira HTML e CSS de verdade ("Ver código").
+  O botão chama aoAcaoDoJogo(nome) ou a runa "Ao Clicar em Ação".
+- Importar HTML agora destrincha o projeto: o código vira um módulo por
+  seção, o CSS vira uma folha por seção, e na aba Interface dá pra clicar
+  em cada tela e elemento (o olho mostra telas escondidas enquanto edita).
+- Cenas em camadas: arraste as cenas na lista pra mudar a ordem, e solte
+  uma no meio de outra pra ela aparecer por cima (HUD, menu de pausa).
+  Funciona 2D por cima de 3D. No código: rune.camada("Nome") e
+  rune.tirarCamada("Nome"). Nas Runas: "Pôr Cena por Cima".
+- Menus compridos ganharam busca.
+
+
+NOVO NA 0.4
+- Fogo de verdade: objetos Fogueira, Vela e Tocha (em Novo objeto), com
+  chamas, brasas, fumaça e uma luz que tremula. Qualquer Luz ganhou
+  "Tremular como fogo".
+- Componente Partículas: fogo, fogueira, vela, tocha, brasas, faíscas,
+  fumaça, poeira, gás/névoa, neve, chuva e magia. Poeira e gás brilham
+  onde a luz passa (lanterna num quarto empoeirado, névoa iluminada).
+  No código: rune.particulas(obj, false) e rune.rajada(obj, 40).
+- Lanterna com "Feixe visível no ar" (o cone de luz aparece no 3D).
+- Luzes em 2D: ligue "Escuridão" no painel da cena e use Luz, Vela e
+  Fogueira (ponto ou cone) pra iluminar jogos 2D.
+- Luzes mais suaves no 3D (o círculo duro em volta da luz sumiu).
+- Tela inicial nova, com um cubo 3D da Rune que dá pra girar, e
+  miniaturas melhores dos exemplos (o Castelo 3D agora é ao entardecer,
+  com tochas e fogueira). All Hail the King aparece entre os exemplos.
+- Texturas em cubos não ficam mais de cabeça pra baixo.
+
+
+NOVO NA 0.3
+- Luzes 3D de verdade: Ponto (lâmpada), Cone (lanterna/holofote, com
+  abertura e borda suave) e Sol (direcional). Aponte girando o objeto ou
+  escolhendo um alvo em "Apontar para". Até 8 luzes por cena.
+- O "sol escondido" que iluminava tudo virou um objeto Sol visível na
+  lista: dá pra mover, girar, mudar a cor ou apagar. Projetos antigos são
+  convertidos sozinhos.
+- Linhas-guia na vista 3D: a direção de cada luz, o cone das lanternas e
+  o que cada câmera enxerga.
+- Botão direito + W A S D anda pela cena 3D (Q/E desce e sobe, Shift
+  corre, a roda muda a velocidade). "Ver pela câmera" (tecla 0) e
+  "Câmera aqui" levam a câmera do jogo pra vista atual.
+- Sólido: um interruptor em qualquer objeto (tecla L, ou e.solido = true
+  no código). Sólidos não atravessam uns aos outros, mesmo movidos por
+  código, e disparam "Ao Colidir".
+- Editor de hitbox (tecla H): arraste os quadradinhos verdes pra mudar o
+  tamanho e a posição da colisão.
+- Pixel art nítida: imagens pequenas (32x32 etc.) não borram mais ao
+  ampliar. Dá pra escolher por imagem (botão direito no recurso).
+- Atalhos: V mover, T texto, H hitbox, L sólido, G grade, Shift+A criar,
+  ? mostra todos.
+- Sair do jogo (window.close ou um botão "Quit") enquanto testa na Rune
+  só para o teste, não fecha mais a Rune.
+
+
+NOVO NA 0.2
+- Instalador: RuneEngine-Instalador.exe instala sem pedir administrador,
+  cria atalhos e faz os arquivos .rune abrirem com dois cliques, com o
+  ícone da Rune. Salvar (Ctrl+S) grava de volta no mesmo arquivo.
+  Desinstalar: Configurações > Aplicativos > Rune Engine.
+- O editor abre maximizado e mantém o layout de desktop. Clicar no logo
+  da Rune pergunta se quer salvar e volta pra tela inicial.
+- Inglês: Ajuda > Language: English (ou o botão na tela inicial).
+- Runas em Frases: a aba Runas mostra a lógica como frases ("Quando
+  apertar Espaço → Se ... → Empurrar ..."), com + ação, + condição,
+  valores editáveis e Receitas prontas. O Diagrama continua lá.
+- Interface global (HTML), Estilo global (CSS) e Módulos de JavaScript
+  que valem pro jogo todo. Tela Responsiva (como um site).
+- Projeto > Importar projeto HTML: traz um jogo ou app feito em HTML,
+  CSS e JS (pasta ou .zip). Os scripts viram módulos e um modo
+  compatível faz document, window, localStorage, fetch e Audio
+  funcionarem dentro da Rune.
+- Controle de videogame (Xbox, PlayStation, Switch, genéricos): runas
+  de botão e analógico, rune.botao() no JS, e "Controle vira teclado".
+- Exportar > Jogo pra web (.zip) e jogos que rodam mesmo em sites que
+  bloqueiam eval.
+- Exemplo novo: All Hail the King, refeito inteiro na Rune.
+
+
+COMO ABRIR
+- Windows: rode o RuneEngine-Instalador.exe (ou dê dois cliques no
+  RuneEngine.exe). O editor abre numa janela própria do Chrome ou do
+  Edge, sem barra de endereço.
+- Linux: extraia o RuneEngine-x-linux.tar.gz e rode ./instalar.sh
+  (instala só pro seu usuário, em ~/.local/share/RuneEngine). Pra
+  tirar: ~/.local/share/RuneEngine/desinstalar.sh. Precisa do Chrome,
+  do Chromium, do Edge ou do Brave. Sem nenhum deles, a Rune abre no
+  navegador padrão, mas salvar projeto em pasta só funciona nos
+  navegadores baseados no Chromium.
+- Qualquer sistema: abra o rune-engine.html no Chrome ou no Edge.
+
+Na primeira vez o Windows pode mostrar "O Windows protegeu o computador",
+porque o .exe não tem assinatura digital. Clique em "Mais informações" e
+depois em "Executar assim mesmo". Isso vale também pros jogos exportados.
+
+
+O EDITOR
+- Cenas (esquerda, em cima): cada cena é 2D ou 3D. A estrela marca a cena
+  que abre primeiro no jogo.
+- Objetos (esquerda): tudo que existe na cena. Clique duas vezes pra
+  renomear, arraste pra mudar a ordem, o olho liga e desliga.
+  Objeto desligado não aparece no jogo, mas serve de modelo pra clonar
+  (a runa "Clonar" e o rune.criar copiam ele).
+- Cena (centro): arraste objetos, use as alças pra escalar e girar.
+  2D: botão direito arrasta a vista, roda do mouse dá zoom.
+  3D: botão direito gira a vista, Shift + direito arrasta, as setas
+  coloridas movem o objeto num eixo.
+- Inspetor (direita): posição, componentes e configurações. Com nada
+  selecionado ele mostra a cena, o jogo (nome, resolução, pixel art,
+  ícone do .exe) e as variáveis globais.
+- Recursos (embaixo): imagens, fontes, sons e modelos .obj. Importe pelo
+  botão ou arrastando arquivos pra janela. Arraste um recurso pra cena pra
+  criar um objeto com ele. Botão direito numa imagem: "Dividir em quadros"
+  transforma uma folha de sprites em animação.
+- Console (embaixo): mensagens do "Imprimir", avisos e erros.
+
+COMPONENTES
+Sprite, Forma, Texto, Malha 3D (cubo, esfera, cilindro, cone, rosca, plano
+ou modelo .obj, com textura e sombreamento cartoon), Luz, Câmera, Física
+(dinâmico, estático ou gatilho), Áudio, Runas e Script JS.
+Num Texto, escreva {pontos} pra mostrar o valor da variável "pontos".
+
+RUNAS
+Abra a aba Runas com um objeto selecionado. Botão direito ou Espaço abre
+a lista de runas, com busca. Arraste de um pino pra outro pra ligar;
+solte um fio no vazio pra escolher a próxima runa já ligada; Alt + clique
+num pino solta o fio. Fio branco = ordem das coisas; fio colorido = valor.
+Durante o jogo as runas que rodam piscam em amarelo.
+
+JAVASCRIPT
+Na aba Código, escreva funções como aoIniciar(e), aCadaQuadro(e, dt),
+aoClicar(e), aoColidir(e, outro) e aoApertar(e, tecla). O objeto "rune"
+tem o resto: rune.achar, rune.criar, rune.tocar, rune.animar, rune.cena,
+rune.globais... A lista completa fica do lado do editor.
+
+ATELIÊ
+Pixel art e animação quadro a quadro: lápis, borracha, balde, linha,
+retângulo, elipse, conta-gotas, espelho e papel vegetal. Salvar manda a
+arte pros Recursos.
+
+SALVAR
+- Ctrl+S salva o projeto num arquivo .rune (tudo vai dentro: cenas, artes,
+  sons, fontes).
+- O editor também guarda uma cópia automática no navegador; ela aparece na
+  tela inicial como "Continuar".
+
+EXPORTAR
+- Exportar > Jogo .exe pra Windows: um arquivo só. Ao rodar, ele guarda o
+  jogo em %LOCALAPPDATA%\RuneGames e abre numa janela do Chrome ou do Edge.
+  Se o projeto tiver um "Ícone do .exe", ele vira o ícone do arquivo.
+- Exportar > Jogo pra Linux (.tar.gz): uma pasta com o programa do jogo,
+  o ícone e um LEIA-ME. Ao rodar, ele guarda o jogo em ~/.cache/RuneGames
+  e abre numa janela do Chrome ou do Chromium.
+- Exportar > Jogo em HTML: um arquivo que roda em qualquer navegador.
+- Os jogos funcionam sem internet.
+
+EXEMPLOS
+Dá pra abrir pela tela inicial ou pelos arquivos da pasta exemplos:
+- Casinhas do Rei: 2D, tudo em Runas, com a música "corte" do All Hail
+  the King.
+- Castelo 3D: herói em JavaScript, gemas em Runas, luzes e física 3D.
+- Pulo do Mago: plataforma em pixel art (640x360).
+
+ATALHOS
+F5 joga e para · Shift+F5 joga desde a cena inicial · Ctrl+Z/Ctrl+Y
+desfazem e refazem · Ctrl+D duplica · Delete apaga · F2 renomeia ·
+W/E/R mover, girar e escalar · F foca no objeto · setas empurram o objeto.
+
+LIMITES DESTA VERSÃO
+- Objetos não têm hierarquia (pai e filho) ainda.
+- A colisão usa caixas alinhadas aos eixos (girar não muda a caixa).
+- No 3D, até 4 luzes por cena; sprites e textos ficam na camada Interface.
+- Um laço infinito no JavaScript trava o jogo (e o editor, se for no Jogar).
+
+
+PASTA FONTE
+- build.py ........ junta tudo no rune-engine.html (e gera os .exe com --exe)
+- src ............. código: r3d.js e core.js (o motor que vai dentro de cada
+                    jogo) e ed-*.js, editor.html, editor.css (o editor)
+- stub ............ o executável base dos jogos exportados, em Go
+- launcher ........ o RuneEngine.exe, em Go
+- art ............. logo, ícones e os recursos dos exemplos
+- tools ........... lint.py (confere o estilo do código) e ico.py (ícones)
+
+COMO GERAR DE NOVO
+1. Edite os arquivos da pasta fonte.
+2. Rode:   python fonte/build.py
+   Isso gera fonte/dist/rune-engine.html. Precisa do executável base em
+   fonte/build/RuneGame-stub.exe; se ele não existir, o build compila com o
+   Go. Sem o Go, use  python fonte/build.py --sem-stub  (o editor sai sem a
+   exportação .exe).
+3. Pra gerar também o RuneEngine.exe, instale o Go (https://go.dev/dl/) e:
+           python fonte/build.py --exe
+   A versão pro Linux (RuneEngine-x-linux.tar.gz) sai com:
+           python fonte/build.py --linux
+   (o --portatil já gera as duas).
+   Os ícones e dados dos .exe já estão prontos nos arquivos
+   rsrc_windows_amd64.syso. Só se trocar algum icone.ico, gere de novo
+   (precisa do LLVM), de dentro da pasta stub ou launcher:
+           llvm-rc /fo recursos.res recursos.rc
+           llvm-cvtres /machine:x64 /out:rsrc_windows_amd64.syso recursos.res
+   O ícone do stub precisa ser feito com o tools/ico.py (formato BMP),
+   porque o editor troca os pixels dele pelo ícone de cada jogo.

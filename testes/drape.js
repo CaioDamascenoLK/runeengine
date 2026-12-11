@@ -1,0 +1,57 @@
+const { chromium } = require('playwright')
+const path = require('path')
+const W = ms => new Promise(r => setTimeout(r, ms))
+;(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const page = await (await browser.newContext({ viewport: { width: 1300, height: 800 }, locale: 'pt-BR' })).newPage()
+  const errs = []
+  page.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]))
+  await page.goto(require('url').pathToFileURL(path.join(__dirname, '..', 'dist', 'rune-engine.html')).href)
+  await page.waitForSelector('#start.on')
+  await page.evaluate(() => newProject('3d'))
+  await page.waitForSelector('#start', { state: 'hidden' })
+  await W(300)
+  await page.evaluate(() => {
+    const s = scene()
+    const chao = s.ents.find(e => e.name === 'Chão')
+    if (chao) chao.solido = true
+    const box = makeEnt('cube', { x: 0, y: 0, z: 0 })
+    Object.assign(box, { name: 'Caixa', x: -1.3, y: 0.5, z: 0, sx: 1.2, sy: 1, sz: 1.2 })
+    box.c.mesh.color = '#3a3270'
+    box.solido = true
+    const ball = makeEnt('sphere', { x: 0, y: 0, z: 0 })
+    Object.assign(ball, { name: 'Bola', x: 1.6, y: 0.7, z: 0, sx: 1.4, sy: 1.4, sz: 1.4 })
+    ball.c.mesh.shape = 'sphere'
+    ball.solido = true
+    const a = makeEnt('pano', { x: 0, y: 0, z: 0 })
+    Object.assign(a, { name: 'Toalha', x: -1.3, y: 2.2, z: 1.0, rx: 90 })
+    Object.assign(a.c.mole, { w: 2.2, h: 2.0, preso: 'nada', vento: 0, color: '#ff7a59' })
+    const b = makeEnt('pano', { x: 0, y: 0, z: 0 })
+    Object.assign(b, { name: 'Lençol', x: 1.6, y: 2.4, z: 1.0, rx: 90 })
+    Object.assign(b.c.mole, { w: 2.2, h: 2.0, preso: 'nada', vento: 0, color: '#59b8ff' })
+    const cam = s.ents.find(e => e.c.camera)
+    Object.assign(cam, { x: 0, y: 3.2, z: 5.2, rx: -25, ry: 0 })
+    select(null)
+  })
+  await W(9000)
+  await page.locator('#c3').screenshot({ path: path.join(__dirname, 'drape-1-editor.png') })
+  const info = await page.evaluate(() => scene().ents.filter(e => e.c.mole).map(e => { const st = VIEW.c3s(e); const ys = st.pts.map(p => p.p[1]); return [e.name, st.pts.length, Math.min(...ys).toFixed(2), Math.max(...ys).toFixed(2)] }))
+  console.log('editor', JSON.stringify(info))
+  const fz = await page.evaluate(() => {
+    const e = scene().ents.find(x => x.name === 'Toalha')
+    select(e)
+    freezeCloth(e)
+    return [e.c.mesh && e.c.mesh.shape, e.solido, e.c.mesh && e.c.mesh.geo.v.length, !!e.c.mole]
+  })
+  console.log('freeze', JSON.stringify(fz))
+  await W(600)
+  await page.locator('#c3').screenshot({ path: path.join(__dirname, 'drape-2-congelado.png') })
+  await page.evaluate(() => play())
+  await W(5000)
+  await page.screenshot({ path: path.join(__dirname, 'drape-3-jogo.png') })
+  const g = await page.evaluate(() => ED.game.ents.filter(e => e._c3).map(e => { const ys = e._c3.pts.map(p => p.p[1]); return [e.name, Math.min(...ys).toFixed(2), Math.max(...ys).toFixed(2)] }))
+  console.log('game', JSON.stringify(g))
+  await page.evaluate(() => stop())
+  console.log('errors', errs.length ? errs.join('\n') : 'none')
+  await browser.close()
+})()

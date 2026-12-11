@@ -1,0 +1,40 @@
+const { chromium } = require('playwright')
+const path = require('path')
+const W = ms => new Promise(r => setTimeout(r, ms))
+;(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const page = await (await browser.newContext({ viewport: { width: 1300, height: 820 }, locale: 'pt-BR' })).newPage()
+  const errs = []
+  page.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')))
+  await page.goto(require('url').pathToFileURL(path.join(__dirname, '..', 'dist', 'rune-engine.html')).href)
+  await page.waitForSelector('#start.on')
+  await page.evaluate(() => newProject('3d'))
+  await page.waitForSelector('#start', { state: 'hidden' })
+  await page.evaluate(() => { window.__imp = new Promise(res => { const inp = document.querySelector('#fileIn'); inp.onchange = async () => res((await importFiles(inp.files)).length) }) })
+  await page.setInputFiles('#fileIn', [path.join(__dirname, 'assets', 'teste.bsp'), path.join(__dirname, 'assets', 'teste.wad')])
+  await page.waitForSelector('#modalWrap.on .modal')
+  console.log('modal:', (await page.evaluate(() => document.querySelector('#modalWrap .modal').innerText)).replace(/\n+/g, ' | ').slice(0, 400))
+  await page.click('#modalWrap .acts .pri')
+  console.log('made', await page.evaluate(() => window.__imp))
+  const info = await page.evaluate(() => {
+    const map = scene().ents.find(x => x.name === 'teste')
+    const g = ED.A.model[map.c.mesh.model]
+    const meta = ED.P.assets.find(a => a.id === map.c.mesh.model)
+    const p = scene().ents.find(x => x.c.fps)
+    const lm = meta.lm ? ED.P.assets.find(a => a.id === meta.lm) : null
+    const im = lm ? ED.A.img[lm.id].frames[0] : null
+    return { min: g.min.map(v => +v.toFixed(2)), max: g.max.map(v => +v.toFixed(2)), groups: g.groups.map(x => x.mat + ':' + x.count), mats: meta.mats, player: p ? [p.x, p.y, p.z, p.ry].map(v => +(+v).toFixed(2)) : null, solid: map.solido, col: map.c.mesh.colisao, lm: lm ? [lm.name, im.naturalWidth, im.naturalHeight, meta.lmk] : null, uv2: g.uv2 ? g.uv2.length : 0 }
+  })
+  console.log(JSON.stringify(info))
+  await page.evaluate(() => play())
+  await W(2500)
+  await page.screenshot({ path: path.join(__dirname, 'bsp-1.png') })
+  await page.evaluate(() => { const p = ED.game.ents.find(e => e.c.fps); p.ry = 225; p.rx = -25 })
+  await W(800)
+  await page.screenshot({ path: path.join(__dirname, 'bsp-2-luz.png') })
+  const st = await page.evaluate(() => { const p = ED.game.ents.find(e => e.c.fps); return [p.x, p.y, p.z, p._ground].map(v => typeof v === 'number' ? +v.toFixed(2) : v) })
+  console.log('player in game', JSON.stringify(st))
+  await page.evaluate(() => stop())
+  console.log('errors', errs.length ? errs.join('\n') : 'none')
+  await browser.close()
+})()
