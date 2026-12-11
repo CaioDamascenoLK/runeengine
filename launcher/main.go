@@ -253,6 +253,7 @@ func rotas() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("/rune/dialogo", rotaDialogo)
 	m.HandleFunc("/rune/backup", rotaBackup)
+	m.HandleFunc("/rune/recurso", rotaRecurso)
 	m.HandleFunc("/rune/recentes", rotaRecentes)
 	m.HandleFunc("/rune/recentes/abrir", rotaRecentes)
 	m.HandleFunc("/rune/recentes/tirar", rotaRecentes)

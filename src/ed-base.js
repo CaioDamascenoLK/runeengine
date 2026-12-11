@@ -541,15 +541,17 @@ function touch () {
 function assetsChanged () {
   ED.assetsVer = (ED.assetsVer || 0) + 1
 }
-async function autosave () {
+async function autosave (portatil) {
   if (!ED.P || (typeof BENCH !== 'undefined' && BENCH.rodando)) return
+  if (ED.pasta && ED.pasta.tipo === 'host' && !portatil) return
   try {
+    const P = portatil ? await projetoPortatil(ED.P) : ED.P
     const av = ED.assetsVer || 0
     if (ED.savedAssets !== av) {
-      await DB.set('autosave-assets', { v: av, list: JSON.parse(JSON.stringify(ED.P.assets, strip)) })
+      await DB.set('autosave-assets', { v: av, list: JSON.parse(JSON.stringify(P.assets, strip)) })
       ED.savedAssets = av
     }
-    await DB.set('autosave', { t: Date.now(), name: ED.P.name, av, json: JSON.stringify(Object.assign({}, ED.P, { assets: [] }), strip) })
+    await DB.set('autosave', { t: Date.now(), name: P.name, av, json: JSON.stringify(Object.assign({}, P, { assets: [] }), strip) })
     setSaveState(ED.dirty ? 'Guardado no navegador' : 'Salvo')
   } catch (err) {
     setSaveState('Sem cópia automática')
@@ -714,7 +716,7 @@ function thumbOf (a) {
     const s = h('span', { style: { fontFamily: ED.A.family(a.id) } }, 'Aa')
     return s
   }
-  if (a.type === 'audio' && a.src) return ondaThumb(a)
+  if (a.type === 'audio' && a.src && !pastaRecurso(a.src)) return ondaThumb(a)
   return ic(ASSET_IC[a.type] || 'image')
 }
 const ONDAS = new Map()

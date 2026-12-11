@@ -885,7 +885,7 @@ async function trocarIdioma () {
   try {
     if (ED.P) {
       CODE.commit()
-      await autosave()
+      await autosave(true)
       sessionStorage.setItem('rune.reabrir', JSON.stringify({ disk: ED.disk || null, pasta: ED.pasta ? ED.pasta.tipo : null, manifesto: ED.pasta && ED.pasta.tipo === 'host' ? ED.pasta.caminho : null }))
       if (ED.pasta && ED.pasta.tipo === 'fs') await DB.set('reabrir-pasta', { dir: ED.pasta.dir, manifesto: ED.pasta.manifesto })
     }

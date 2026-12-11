@@ -198,7 +198,7 @@ async function hostBackup () {
   CODE.commit()
   const P = ED.P
   try {
-    const r = await hostFetch('/rune/backup?id=' + encodeURIComponent(P.id), { method: 'POST', body: serial(P) })
+    const r = await hostFetch('/rune/backup?id=' + encodeURIComponent(P.id), { method: 'POST', body: serial(await projetoPortatil(P)) })
     if (!r.ok) throw new Error((await r.text()).trim())
   } catch (err) {
     console.warn(err.message)
@@ -322,7 +322,7 @@ async function saveProject (as) {
   }
   if ((as || (!ED.handle && !ED.disk)) && (HOST.on || (window.showDirectoryPicker && !ED.noPicker))) {
     const jeito = await modal({ title: T('Salvar como'), text: T('Como guardar o projeto?'), body: h('div', { class: 'salvar-jeitos' },
-      h('button', { class: 'jeito', onclick: () => modalDone && modalDone('pasta') }, ic('folder'), h('div', null, h('b', null, T('Pasta do projeto')), h('span', null, T('Imagens, sons, modelos, cenas e código em arquivos separados. Salva rápido, dá pra editar os recursos em outros programas e usar com git.')))),
+      h('button', { class: 'jeito', onclick: () => modalDone && modalDone('pasta') }, ic('folder'), h('div', null, h('b', null, T('Pasta do projeto')), h('span', null, (HOST.on && !ED.disk && !ED.pasta ? T('Recomendado para projetos novos.') + ' ' : '') + T('Imagens, sons, modelos, cenas e código em arquivos separados. Salva rápido, dá pra editar os recursos em outros programas e usar com git.')))),
       h('button', { class: 'jeito', onclick: () => modalDone && modalDone('arquivo') }, ic('save'), h('div', null, h('b', null, T('Arquivo único .rune')), h('span', null, T('Tudo num arquivo só. Bom pra mandar pra alguém ou guardar uma cópia.'))))),
     acts: [{ label: T('Cancelar'), value: null }, { label: T('Arquivo único .rune'), value: 'arquivo' }, { label: T('Pasta do projeto'), value: 'pasta', kind: 'pri' }] })
     if (!jeito) return false
@@ -354,7 +354,13 @@ async function saveProject (as) {
       }
     }
   }
-  const blob = new Blob([serial(ED.P)], { type: 'application/json' })
+  let blob
+  try {
+    blob = new Blob([serial(await projetoPortatil(ED.P))], { type: 'application/json' })
+  } catch (err) {
+    toast(T('Não deu pra salvar') + ': ' + err.message, 'err', 6000)
+    return false
+  }
   if (!as && ED.disk && HOST.on) {
     try {
       await hostGravar(ED.disk, blob)
@@ -453,6 +459,23 @@ async function openProjectFile (f, handle, guarded) {
   } catch (err) {
     toast('Não deu pra abrir: ' + err.message, 'err', 5000)
   }
+}
+
+async function projetoPortatil (P) {
+  const dados = new Map()
+  const embutir = async src => {
+    if (!pastaRecurso(src)) return src
+    if (!dados.has(src)) dados.set(src, pastaBlob(src).then(readURL))
+    return dados.get(src)
+  }
+  const assets = await Promise.all(P.assets.map(async a => {
+    const asset = { ...a }
+    if (a.frames) asset.frames = await Promise.all(a.frames.map(embutir))
+    if (a.pixel) asset.pixel = { ...a.pixel, img: await embutir(a.pixel.img) }
+    if (a.src) asset.src = await embutir(a.src)
+    return asset
+  }))
+  return { ...P, assets }
 }
 
 function runtimeText () {
@@ -579,7 +602,13 @@ ${P.portao === false ? '' : `<div id="rune-gate"><div><b>${name}</b><span>▶ ${
 async function exportHTML () {
   if (!ED.P) return
   CODE.commit()
-  const html = gameHTML(ED.P)
+  let html
+  try {
+    html = gameHTML(await projetoPortatil(ED.P))
+  } catch (err) {
+    toast(T('Não deu pra exportar') + ': ' + err.message, 'err', 6000)
+    return
+  }
   const r = await saveBlob(fileSafe(ED.P.name) + '.html', new Blob([html], { type: 'text/html' }), 'Página do jogo', '.html', 'text/html')
   if (r) {
     toast('Jogo exportado em HTML. Abra o arquivo em qualquer navegador.', 'ok', 5000)
@@ -589,10 +618,11 @@ async function exportHTML () {
 async function exportWeb () {
   if (!ED.P) return
   CODE.commit()
-  const P = ED.P
+  let P = ED.P
   const b = busy('Montando o pacote web…', 'O index.html e a pasta de recursos, prontos pra subir num site.')
   try {
     b.set(0.3)
+    P = await projetoPortatil(P)
     const ext = externalize(P)
     const html = gameHTML(P, ext.map)
     b.set(0.6)
@@ -685,12 +715,13 @@ async function exportEXE () {
     toast('Este navegador é antigo demais pra montar o .exe. Use o Chrome ou o Edge.', 'err')
     return
   }
-  const P = ED.P
+  let P = ED.P
   const b = busy('Montando o .exe…', 'Juntando o jogo, os recursos e o executável.')
   try {
     b.set(0.15)
     const exe = await gunzip(b64Bytes(STUB.b64))
     b.set(0.45)
+    P = await projetoPortatil(P)
     const iconOk = P.icon ? await patchIcon(exe, P) : false
     patchName(exe, STUB.slots.desc, P.name, STUB.slots.len)
     patchName(exe, STUB.slots.prod, P.name, STUB.slots.len)
@@ -810,12 +841,13 @@ async function exportLinux () {
     toast(T('Este navegador é antigo demais pra montar o jogo. Use o Chrome ou o Edge.'), 'err')
     return
   }
-  const P = ED.P
+  let P = ED.P
   const b = busy(T('Montando o jogo pra Linux…'), T('Juntando o jogo, os recursos e o executável.'))
   try {
     b.set(0.15)
     const exe = await gunzip(b64Bytes(STUB.linux))
     b.set(0.4)
+    P = await projetoPortatil(P)
     const ext = externalize(P)
     const html = gameHTML(P, ext.map)
     const info = JSON.stringify({ nome: P.name, pasta: P.name || 'Jogo', w: P.w, h: P.h, id: P.id })

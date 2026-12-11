@@ -1,4 +1,6 @@
-const EN_TXT = `Backup recuperado. Salve o projeto para guardar as mudanças.	Backup restored. Save the project to keep the changes.
+const EN_TXT = `Caminho inválido na pasta do projeto	Invalid path in the project folder
+Recomendado para projetos novos.	Recommended for new projects.
+Backup recuperado. Salve o projeto para guardar as mudanças.	Backup restored. Save the project to keep the changes.
 Recuperar as mudanças de {hora}?	Restore the changes from {hora}?
 Há um backup mais novo que o projeto salvo.	A backup is newer than the saved project.
 Recuperar	Restore
