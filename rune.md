@@ -453,6 +453,17 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   Mídia externa deve permitir CORS ou uso entre origens. Arquivos do projeto
   são atendidos pelo próprio launcher.
 
+## Texturas e transparência em WebGPU (1.32.10)
+
+- O passe de malhas lê imagens estáticas e quadros importados. Usa o
+  mesmo mapeamento UV do WebGL2 e fornece `imagem` ao material WGSL.
+- O passe de sombras solares recorta a textura pelo alfa. As malhas
+  transparentes são desenhadas de trás para frente, com mistura suave ou
+  aditiva, após as malhas opacas e sem escrever no mapa de profundidade.
+- Texturas vivas, relevo por textura e a máscara de luz usam WebGL2.
+  Os recursos especiais de água, reflexo, terreno e materiais de modelos
+  também usam WebGL2 nesta versão.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
