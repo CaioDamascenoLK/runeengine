@@ -517,6 +517,20 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Emissão, gravidade, colisão e eventos continuam no runtime, com o mesmo
   estado em WebGL2 e WebGPU.
 
+## Lago e Jardim Noturno em WebGPU (1.32.16)
+
+- O lago horizontal desenha o céu e as malhas opacas por uma câmera
+  refletida no plano da água, em meia resolução. O shader usa a
+  profundidade da cena para misturar o fundo com o reflexo ondulado.
+- Os feixes volumétricos são calculados em um quarto da largura e da
+  altura da cena. A composição usa a profundidade para atenuar halos
+  que cruzariam as bordas de um objeto em primeiro plano.
+- Uma superfície por cena usa esse passe. Câmera submersa, múltiplos lagos
+  e reflexos em outras malhas usam WebGL2. As carpas nativas mantêm o
+  desenho de cauda e contorno com a simulação de cardume da Rune.
+- `testes/jardim.js` valida os dois backends, a ração e a fuga e o retorno
+  das carpas. Também mede o tempo de quadro e compara amostras RGB da cena.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

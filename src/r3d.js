@@ -6471,5 +6471,5 @@ void main() {
       return [(c[0] / c[3] * 0.5 + 0.5) * w, (1 - (c[1] / c[3] * 0.5 + 0.5)) * h]
     }
   }
-  return { PERFIS, perfilDe, metricasQuadros, opc: R3D_OPC, M, GEO, SK, GL, SKY, parseGLB, matNames, estica, parseOBJ, Renderer, hex, lightDir, fazSombra, luzTemRaios, raiosNaTela, R3F, polyNormal, primGeo, sharpEdges, bevelGeo, cleanGeo, polyGeo }
+  return { PERFIS, perfilDe, metricasQuadros, opc: R3D_OPC, M, GEO, SK, GL, SKY, parseGLB, matNames, estica, parseOBJ, Renderer, hex, lightDir, fazSombra, lagoMaterial, luzTemRaios, raiosNaTela, R3F, polyNormal, primGeo, sharpEdges, bevelGeo, cleanGeo, polyGeo }
 })()

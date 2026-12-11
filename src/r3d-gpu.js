@@ -87,7 +87,7 @@ const RUNE_WEBGPU = {
       ] }
       const layout = device.createPipelineLayout({ bindGroupLayouts: [cena, sombras, textura, terreno] })
       const misturas = [null, 'one-minus-src-alpha', 'one']
-      const prepararMalhas = module => Promise.all(misturas.concat(misturas).map((dest, i) => {
+      const prepararMalhas = module => Promise.all(misturas.concat(misturas, [null]).map((dest, i) => {
         const alvo = { format: formato }
         if (dest) alvo.blend = {
           color: { srcFactor: 'src-alpha', dstFactor: dest },
@@ -96,11 +96,18 @@ const RUNE_WEBGPU = {
         return device.createRenderPipelineAsync({
           layout, vertex: { ...vertex, module },
           fragment: { module, entryPoint: 'corFinal', targets: [alvo] },
-          primitive: { topology: 'triangle-list', cullMode: i < 3 ? 'back' : 'none' },
+          primitive: { topology: 'triangle-list', cullMode: i < 3 ? 'back' : i === 6 ? 'front' : 'none' },
           depthStencil: { format: 'depth24plus', depthWriteEnabled: !dest, depthCompare: 'less' }
         })
       }))
       const pipelines = await prepararMalhas(shader)
+      const contorno = await device.createRenderPipelineAsync({
+        layout,
+        vertex: { ...vertex, entryPoint: 'expandirContorno' },
+        fragment: { module: shader, entryPoint: 'pintarContorno', targets: [{ format: formato }] },
+        primitive: { topology: 'triangle-list', cullMode: 'front' },
+        depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' }
+      })
       const vazio = device.createBindGroupLayout({ entries: [] })
       const vazioBind = device.createBindGroup({ layout: vazio, entries: [] })
       const profundidade = await device.createRenderPipelineAsync({
@@ -113,7 +120,7 @@ const RUNE_WEBGPU = {
       const recorte = podeRecortar ? await device.createComputePipelineAsync({
         layout: 'auto', compute: { module: device.createShaderModule({ code: RUNE_WGSL_RECORTE }), entryPoint: 'escolher' }
       }) : null
-      return { adapter, device, formato, formatoSaida, cena, sombras, textura, terreno, vazioBind, pipelines, profundidade, recorte, prepararMalhas, materiais: new Map() }
+      return { adapter, device, formato, formatoSaida, cena, sombras, textura, terreno, vazioBind, pipelines, contorno, profundidade, recorte, prepararMalhas, materiais: new Map() }
     } catch (err) {
       device.destroy()
       throw err
@@ -131,10 +138,11 @@ struct Instancia {
   mapeamento: vec4f,
   escalaModo: vec4f,
   superficie: vec4f,
+  contorno: vec4f,
 }
 `
-const RUNE_GPU_INST_FLOATS = 52
-const RUNE_GPU_CENA_FLOATS = 184
+const RUNE_GPU_INST_FLOATS = 56
+const RUNE_GPU_CENA_FLOATS = 188
 
 const RUNE_WGSL_RECORTE = `
 ${RUNE_WGSL_INSTANCIA}
@@ -184,6 +192,7 @@ struct Cena {
   olhoNeblina: vec4f,
   corNeblina: vec4f,
   vento: vec4f,
+  reflexo: vec4f,
 }
 `
 
@@ -277,6 +286,16 @@ struct FragmentoSombra {
 @fragment fn sombraCorte(v: FragmentoSombra) {
   if (textureSample(mapaCor, filtrarCor, vec2f(v.uv.x, 1 - v.uv.y)).a < 0.4) { discard; }
 }
+@vertex fn expandirContorno(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f {
+  let e = objetos[indices[i]];
+  if (e.contorno.x <= 0.0) { return vec4f(2, 2, 2, 1); }
+  let w = mover(e, p, uv);
+  let normal = normalize((e.modelo * vec4f(n, 0)).xyz);
+  return recorte(cena.vp * (w + vec4f(normal * e.contorno.x, 0)));
+}
+@fragment fn pintarContorno() -> @location(0) vec4f {
+  return vec4f(cena.reflexo.yzw, 1);
+}
 fn faixa(d: f32) -> f32 {
   return 0.12 + 0.43 * smoothstep(0.03, 0.12, d) + 0.45 * smoothstep(0.28, 0.42, d);
 }
@@ -304,13 +323,15 @@ fn misturarCamadas(uv: vec2f) -> vec3f {
   return c0 * max(0.0, 1.0 - soma) + c1 * w.r + c2 * w.g + c3 * w.b;
 }
 @fragment fn corFinal(v: Fragmento, @builtin(front_facing) frente: bool) -> @location(0) vec4f {
+  let espelho = cena.reflexo.x < 1e19;
+  if (espelho && v.mundo.y < cena.reflexo.x) { discard; }
   let imagem = textureSample(mapaCor, filtrarCor, vec2f(v.uv.x, 1 - v.uv.y));
   let suave = v.opacidade.y > 0.5;
   let alfa = v.opacidade.x * select(1.0, imagem.a, suave);
   if ((!suave && imagem.a < 0.4) || (suave && alfa < 0.004)) { discard; }
   var base = v.cor.xyz * imagem.rgb;
   if (terreno.dimensoes.x > 1) { base = v.cor.xyz * misturarCamadas(v.uv); }
-  let n = normalize(v.normal) * select(-1.0, 1.0, frente);
+  let n = normalize(v.normal) * select(-1.0, 1.0, frente != espelho);
   let cartoon = fract(v.material.y * 0.5) > 0.25;
   let plana = v.material.y > 1.5;
   let d = select(max(dot(n, -cena.solDir.xyz), 0), 0.85, plana);
@@ -347,13 +368,17 @@ struct Luzes {
 }
 @group(0) @binding(0) var profundidade: texture_depth_2d;
 @group(0) @binding(1) var<uniform> dados: Luzes;
-@vertex fn tela(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
-  let pontos = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
-  return vec4f(pontos[i], 0, 1);
+struct TelaRaio {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
 }
-@fragment fn raios(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+@vertex fn tela(@builtin(vertex_index) i: u32) -> TelaRaio {
+  let pontos = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return TelaRaio(vec4f(pontos[i], 0, 1), pontos[i] * vec2f(0.5, -0.5) + 0.5);
+}
+@fragment fn raios(v: TelaRaio) -> @location(0) vec4f {
   let tam = vec2f(textureDimensions(profundidade));
-  let uv = vec2f(pos.x / tam.x, 1 - pos.y / tam.y);
+  let uv = vec2f(v.uv.x, 1 - v.uv.y);
   var soma = vec3f(0);
   for (var i = 0u; i < 4u; i++) {
     let luz = dados.fontes[i * 2u];
@@ -375,6 +400,17 @@ struct Luzes {
     soma += cfg.rgb * acum * (1.0 / 24.0) * alcance * alcance * luz.w;
   }
   return vec4f(soma, 0);
+}
+`
+
+const RUNE_WGSL_RAIOS_COMPOSICAO = RUNE_WGSL_RAIOS + `
+@group(0) @binding(2) var reduzido: texture_2d<f32>;
+@group(0) @binding(3) var filtrar: sampler;
+@fragment fn comporRaios(v: TelaRaio) -> @location(0) vec4f {
+  let perto = textureLoad(profundidade, vec2i(v.pos.xy), 0);
+  let luz = textureSample(reduzido, filtrar, v.uv);
+  let peso = 1 - smoothstep(0.0015, 0.025, abs(luz.a - perto));
+  return vec4f(luz.rgb * peso, 0);
 }
 `
 
@@ -403,16 +439,16 @@ fn visibilidade(mundo: vec3f) -> f32 {
   let s = textureSampleCompareLevel(sombraVolume, amostraSombra, uv, z - 0.0004);
   return select(1.0, s, dentro);
 }
-@fragment fn volumeRaios(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+@fragment fn volumeRaios(v: TelaRaio) -> @location(0) vec4f {
   let tamanho = vec2f(textureDimensions(profundidade));
-  let ndc = pos.xy / tamanho * vec2f(2, -2) + vec2f(-1, 1);
-  let z = textureLoad(profundidade, vec2i(pos.xy), 0);
+  let ndc = v.uv * vec2f(2, -2) + vec2f(-1, 1);
+  let z = textureLoad(profundidade, vec2i(clamp(v.uv * tamanho, vec2f(0), tamanho - 1)), 0);
   let ponto = vol.vpInversa * vec4f(ndc, min(z, 0.99999) * 2 - 1, 1);
   let delta = ponto.xyz / ponto.w - vol.olhoNeblina.xyz;
   let distancia = length(delta);
   let raio = delta / max(0.0001, distancia);
   let passo = min(distancia, 45.0) / 20.0;
-  let inicio = fract(dot(floor(pos.xy), vec2f(0.754878, 0.569840)));
+  let inicio = fract(dot(floor(v.pos.xy), vec2f(0.754878, 0.569840)));
   var soma = vec3f(0);
   for (var i = 0u; i < 20u; i++) {
     let t = (f32(i) + inicio) * passo;
@@ -436,7 +472,7 @@ fn visibilidade(mundo: vec3f) -> f32 {
       soma += l.cor.rgb * (transmissao * f * fase * l.cor.w);
     }
   }
-  return vec4f(soma * passo * vol.olhoNeblina.w, 0);
+  return vec4f(soma * passo * min(0.55, vol.olhoNeblina.w * 2.0), z);
 }
 `
 
@@ -519,18 +555,23 @@ fn nuvem(p: vec2f) -> f32 {
 class RuneRendererGPU {
   static compativel (r, o) {
     const ceu = o.clima?.cena.ceu || o.scene.ceu || 'cor'
-    if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || o.agua || o.chuva ||
+    const altura = o.cam.eye?.[1] ?? (o.cam.y || 0)
+    const chovendo = o.chuva && (o.chuva.linhas?.length || o.chuva.molhado > 0.001 || o.chuva.pingos > 0.001)
+    if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || chovendo ||
+      (o.agua && altura < (Number(o.agua.nivel) || 0)) ||
       (o.parts?.length && typeof o.look !== 'function') || o.liq?.length || (o.skins && o.skins.size !== 0) ||
       o.scene.lodAdaptativo || o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
     if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe)) return false
     let solares = 0
+    let lagos = 0
     for (const e of o.ents.concat(o.extra || [])) {
       if (e.hide || e.active === false) continue
       const m = e.c.mesh
       if (m && shaderFonte(e.c.shader, 'glsl') && !shaderFonte(e.c.shader, 'wgsl')) return false
-      if (m && (m.texViva || m.reflexo || m.aguaSuperficie || (m.tex && (m.texAlfa === 'luz' || m.relevo > 0)) ||
+      if (m?.aguaSuperficie && (!R3D.lagoMaterial(m) || e.rx || e.rz || shaderFonte(e.c.shader, 'wgsl') || ++lagos > 1 || altura < (e.y || 0))) return false
+      if (m && (m.texViva || (m.reflexo && !m.aguaSuperficie) || (m.tex && (m.texAlfa === 'luz' || m.relevo > 0)) ||
         m.naCamera || m.arred || (m.shape === 'terreno' && m.tex) || m.shape === 'model' || m.estilo === 'realista' ||
-        m.outline)) return false
+        (m.outline && !m.ondulaPeixe))) return false
       const l = e.c.light
       if (!l) continue
       if (l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false
@@ -544,6 +585,7 @@ class RuneRendererGPU {
     this.estado = estado
     this.d = estado.device
     this.cenaBuffer = this.d.createBuffer({ size: RUNE_GPU_CENA_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    this.ceuAlvos = []
     this.sombra = this.d.createTexture({ size: [1024, 1024], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
     this.sombraView = this.sombra.createView()
     this.filtroSombra = this.d.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' })
@@ -583,7 +625,7 @@ class RuneRendererGPU {
     const linha = Math.ceil(w * 4 / 256) * 256
     this.alvo = {
       w, h, linha,
-      cor: this.d.createTexture({ size: [w, h], format: this.estado.formato, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
+      cor: this.d.createTexture({ size: [w, h], format: this.estado.formato, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC }),
       saida: this.d.createTexture({ size: [w, h], format: this.estado.formatoSaida, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }),
       prof: this.d.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
       leitura: this.d.createBuffer({ size: linha * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
@@ -593,9 +635,11 @@ class RuneRendererGPU {
 
   soltarAlvo () {
     if (!this.alvo) return
+    this.lago?.soltarAlvo()
     this.alvo.cor.destroy()
     this.alvo.saida.destroy()
     this.alvo.prof.destroy()
+    this.alvo.raiosCor?.destroy()
     this.alvo.leitura.destroy()
     this.alvo = null
     this.quadro = null
@@ -754,14 +798,14 @@ class RuneRendererGPU {
     g.buffer.destroy()
   }
 
-  lotes (o, C) {
+  lotes (o, C, lago) {
     const porGeo = new Map()
     const usadas = new Set()
     const terrenos = new Set()
     const transparentes = []
     for (const e of (o.extra || []).concat(o.ents)) {
       const m = e.c.mesh || this.guia(e, o)
-      if (!m || e.hide || e.active === false) continue
+      if (!m || e === lago || e.hide || e.active === false) continue
       const terr = m.shape === 'terreno' ? this.terrenoDe(m, o, usadas) : null
       if (terr) terrenos.add(m.ter)
       const g = terr ? terr.geo : this.r.geoBase(m, o.assets, e).g
@@ -793,7 +837,7 @@ class RuneRendererGPU {
     const opacos = Array.from(porGeo, ([g, materiais]) => Array.from(materiais, ([textura, [sombra, semSombra, terrenoBind]]) => {
       const ents = sombra.concat(semSombra)
       const shape = ents[0][1].shape
-      return { g, textura, terrenoBind, sombra: sombra.length, ents, dupla: shape === 'plane' || shape === 'editavel' }
+      return { g, textura, terrenoBind, sombra: sombra.length, ents, dupla: shape === 'plane' || shape === 'editavel', contorno: ents.some(([, m]) => m.outline > 0) }
     })).flat()
     transparentes.sort((a, b) => b.dist - a.dist)
     return { opacos, transparentes }
@@ -806,6 +850,7 @@ class RuneRendererGPU {
       if (this.instBuffer) this.instBuffer.destroy()
       if (this.indiceBuffer) this.indiceBuffer.destroy()
       this.recorteBind = null
+      this.grupoReflexo = null
       const cap = Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, total))))
       this.instancias = new Float32Array(cap * stride)
       this.indices = Uint32Array.from({ length: cap }, (_, i) => i)
@@ -847,6 +892,7 @@ class RuneRendererGPU {
         dados.set([Math.max(1, Math.round(per / s)), Math.max(1, Math.round((m.shape === 'sphere' ? per / 2 : ay) / s)), l.textura !== this.brancoBind && m.texGiro ? 1 : 0, tile], j + 40)
         dados.set(modo === 2 ? [1 / s, 1 / s, 1 / s, modo] : [ax / s, ay / s, az / s, modo], j + 44)
         dados.set([m.alpha ?? 1, m.texAlfa === 'suave' || m.texAlfa === 'somar' ? 1 : 0, m.ondulaPeixe ? 0.55 : 0, m.ventoTerreno ? 1 : 0], j + 48)
+        dados[j + 52] = m.ondulaPeixe ? Number(m.outline) || 0 : 0
       }
     }
     if (total) this.d.queue.writeBuffer(this.instBuffer, 0, dados.subarray(0, total * stride))
@@ -919,8 +965,9 @@ class RuneRendererGPU {
     dados.set(o.scene.fogColor ? R3D.hex(o.scene.fogColor) : ceu?.subarray(20, 23) || R3D.hex(o.scene.bg), 176)
     dados[179] = hdr ? 1 : 0
     if (o.clima?.vento) dados.set(o.clima.vento, 180)
+    dados.set([1e20, ...R3D.hex(o.ink || '#05030a')], 184)
     this.d.queue.writeBuffer(this.cenaBuffer, 0, dados)
-    return solVp
+    return { solVp, dados }
   }
 
   cone (l) {
@@ -1000,19 +1047,23 @@ class RuneRendererGPU {
     return dados
   }
 
-  desenharCeu (passe, dados) {
+  desenharCeu (passe, dados, indice = 0) {
     if (!this.ceuPipeline) {
       const module = this.d.createShaderModule({ code: RUNE_WGSL_CEU })
       this.ceuPipeline = this.d.createRenderPipeline({
         layout: 'auto', vertex: { module, entryPoint: 'fundo' }, fragment: { module, entryPoint: 'pintarCeu', targets: [{ format: this.estado.formato }] },
         depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'always' }
       })
-      this.ceuBuffer = this.d.createBuffer({ size: dados.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
-      this.ceuBind = this.d.createBindGroup({ layout: this.ceuPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.ceuBuffer } }] })
     }
-    this.d.queue.writeBuffer(this.ceuBuffer, 0, dados)
+    if (!this.ceuAlvos[indice]) {
+      const buffer = this.d.createBuffer({ size: dados.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      const bind = this.d.createBindGroup({ layout: this.ceuPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] })
+      this.ceuAlvos[indice] = { buffer, bind }
+    }
+    const { buffer, bind } = this.ceuAlvos[indice]
+    this.d.queue.writeBuffer(buffer, 0, dados)
     passe.setPipeline(this.ceuPipeline)
-    passe.setBindGroup(0, this.ceuBind)
+    passe.setBindGroup(0, bind)
     passe.draw(3)
   }
 
@@ -1042,14 +1093,14 @@ class RuneRendererGPU {
     return dados
   }
 
-  raios (cmd, alvo, dados, volume) {
+  raios (cmd, alvo, dados, volume, reduzido = false) {
     const i = volume ? 1 : 0
     if (!this.passesRaios[i]) {
       const shader = this.d.createShaderModule({ code: volume ? RUNE_WGSL_VOLUME : RUNE_WGSL_RAIOS })
       const pipeline = this.d.createRenderPipeline({
         layout: 'auto',
         vertex: { module: shader, entryPoint: 'tela' },
-        fragment: { module: shader, entryPoint: volume ? 'volumeRaios' : 'raios', targets: [{ format: this.estado.formato, blend: {
+        fragment: { module: shader, entryPoint: volume ? 'volumeRaios' : 'raios', targets: [{ format: this.estado.formato, blend: volume ? undefined : {
           color: { srcFactor: 'one', dstFactor: 'one' },
           alpha: { srcFactor: 'zero', dstFactor: 'one' }
         } }] }
@@ -1065,26 +1116,119 @@ class RuneRendererGPU {
       binds[i] = this.d.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
     }
     this.d.queue.writeBuffer(buffer, 0, dados)
-    const passe = cmd.beginRenderPass({ colorAttachments: [{ view: alvo.cor.createView(), loadOp: 'load', storeOp: 'store' }] })
+    const cor = volume || reduzido ? alvo.raiosCor : alvo.cor
+    const passe = cmd.beginRenderPass({ colorAttachments: [{ view: cor.createView(), loadOp: volume ? 'clear' : 'load', clearValue: [0, 0, 0, 1], storeOp: 'store' }] })
     passe.setPipeline(pipeline)
     passe.setBindGroup(0, binds[i])
     passe.draw(3)
     passe.end()
   }
 
+  comporRaios (cmd, alvo, volume, radial) {
+    if (!alvo.raiosCor) alvo.raiosCor = this.d.createTexture({
+      size: [Math.max(1, Math.ceil(alvo.w / 4)), Math.max(1, Math.ceil(alvo.h / 4))], format: this.estado.formato,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+    })
+    this.raios(cmd, alvo, volume, true)
+    if (radial.n) {
+      const dados = radial.dados.slice()
+      radial.dados.forEach((v, i) => { if (i % 8 === 3) dados[i] = v * 0.55 })
+      this.raios(cmd, alvo, dados, false, true)
+    }
+    if (!this.raiosCompor) {
+      const module = this.d.createShaderModule({ code: RUNE_WGSL_RAIOS_COMPOSICAO })
+      this.raiosCompor = this.d.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'tela' },
+        fragment: { module, entryPoint: 'comporRaios', targets: [{ format: this.estado.formato, blend: {
+          color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' }
+        } }] } })
+      this.raiosFiltrar = this.d.createSampler({ magFilter: 'linear', minFilter: 'linear' })
+    }
+    if (!alvo.raiosComporBind) alvo.raiosComporBind = this.d.createBindGroup({ layout: this.raiosCompor.getBindGroupLayout(0), entries: [
+      { binding: 0, resource: alvo.prof.createView() }, { binding: 2, resource: alvo.raiosCor.createView() }, { binding: 3, resource: this.raiosFiltrar }
+    ] })
+    const passe = cmd.beginRenderPass({ colorAttachments: [{ view: alvo.cor.createView(), loadOp: 'load', storeOp: 'store' }] })
+    passe.setPipeline(this.raiosCompor)
+    passe.setBindGroup(0, alvo.raiosComporBind)
+    passe.draw(3)
+    passe.end()
+  }
+
+  desenharMalhas (passe, lotes, grupo, pipelines, recorte, espelho = false) {
+    passe.setBindGroup(0, grupo)
+    passe.setBindGroup(1, this.sombraBind)
+    let atual = -1
+    for (const [i, l] of lotes.entries()) {
+      const variante = (l.dupla ? 3 : espelho ? 6 : 0) + (l.misturar || 0)
+      if (variante !== atual) {
+        atual = variante
+        passe.setPipeline(pipelines[atual])
+      }
+      passe.setBindGroup(2, l.textura)
+      passe.setBindGroup(3, l.terrenoBind)
+      passe.setVertexBuffer(0, l.g.p)
+      passe.setVertexBuffer(1, l.g.n)
+      passe.setVertexBuffer(2, l.g.uv)
+      passe.setVertexBuffer(3, l.g.face)
+      if (recorte) passe.drawIndirect(this.comandos, i * 16)
+      else passe.draw(l.g.count, l.ents.length, 0, l.inicio)
+    }
+  }
+
+  desenharContornos (passe, lotes, recorte) {
+    if (!lotes.some(l => l.contorno)) return
+    passe.setPipeline(this.estado.contorno)
+    passe.setBindGroup(0, this.grupo)
+    passe.setBindGroup(1, this.sombraBind)
+    passe.setBindGroup(2, this.brancoBind)
+    passe.setBindGroup(3, this.semTerrenoBind)
+    for (const [i, l] of lotes.entries()) {
+      if (!l.contorno) continue
+      passe.setVertexBuffer(0, l.g.p)
+      passe.setVertexBuffer(1, l.g.n)
+      passe.setVertexBuffer(2, l.g.uv)
+      passe.setVertexBuffer(3, l.g.face)
+      if (recorte) passe.drawIndirect(this.comandos, i * 16)
+      else passe.draw(l.g.count, l.ents.length, 0, l.inicio)
+    }
+  }
+
+  desenharEspelho (cmd, o, C, e, luz, lotes, pipelines, bg) {
+    if (!this.lago) this.lago = new RuneLagoGPU(this.estado)
+    this.lago.tamanho(this.alvo)
+    const y = e.y || 0
+    const vista = this.lago.espelho(C, y)
+    if (!this.cenaReflexo) this.cenaReflexo = this.d.createBuffer({ size: RUNE_GPU_CENA_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    if (!this.grupoReflexo) this.grupoReflexo = this.d.createBindGroup({ layout: this.estado.cena,
+      entries: [this.cenaReflexo, this.instBuffer, this.indiceBuffer].map((buffer, binding) => ({ binding, resource: { buffer } })) })
+    const dados = luz.slice()
+    dados.set(R3D.M.mul(vista.P, vista.V))
+    dados.set(vista.eye, 172)
+    dados[184] = y - 0.001
+    this.d.queue.writeBuffer(this.cenaReflexo, 0, dados)
+    const passe = cmd.beginRenderPass({
+      colorAttachments: [{ view: this.lago.reflexo.createView(), clearValue: [...bg, 1], loadOp: 'clear', storeOp: 'store' }],
+      depthStencilAttachment: { view: this.lago.refProf.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' }
+    })
+    const ceu = this.ceuDados(o, vista)
+    if (ceu) this.desenharCeu(passe, ceu, 1)
+    this.desenharMalhas(passe, lotes, this.grupoReflexo, pipelines, false, true)
+    passe.end()
+  }
+
   enviar (o, w, h, material) {
     const alvo = this.alvo
     const C = this.r.camera(o.cam, o.vw || w, o.vh || h)
-    const { opacos: lotesOpacos, transparentes } = this.lotes(o, C)
+    const lago = o.ents.find(e => e.active !== false && !e.hide && e.c.mesh && R3D.lagoMaterial(e.c.mesh))
+    const { opacos: lotesOpacos, transparentes } = this.lotes(o, C, lago)
     const lotes = lotesOpacos.concat(transparentes)
     const totalOpacos = lotesOpacos.reduce((n, l) => n + l.ents.length, 0)
-    const recorte = !!this.estado.recorte && !o.semFrustum && totalOpacos >= 128 && lotesOpacos.length <= 1024
+    const recorte = !lago && !!this.estado.recorte && !o.semFrustum && totalOpacos >= 128 && lotesOpacos.length <= 1024
     this.grupos(lotes, recorte ? totalOpacos : 0, material, o)
     const ceu = this.ceuDados(o, C)
     const perfil = o.post === false ? null : R3D.perfilDe(o.scene)
-    const solVp = this.luzes(o, C, lotes, ceu, !!perfil)
+    const { solVp, dados: luz } = this.luzes(o, C, lotes, ceu, !!perfil)
     const volume = this.raiosVolume(o, C, solVp)
-    const raios = volume ? null : R3D.raiosNaTela(o, C)
+    const raios = R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
     if (recorte) this.recortar(cmd, lotesOpacos, C)
     const usaParticulas = !!o.parts?.length
@@ -1111,33 +1255,31 @@ class RuneRendererGPU {
     }
     sombra.end()
     const bg = R3D.hex(o.scene.bg)
+    const pipelines = material?.pipelines || this.estado.pipelines
+    if (lago) this.desenharEspelho(cmd, o, C, lago, luz, lotesOpacos, pipelines, bg)
+    else this.lago?.soltarAlvo()
     const opacos = cmd.beginRenderPass({
       colorAttachments: [{ view: alvo.cor.createView(), clearValue: [...bg, 1], loadOp: 'clear', storeOp: 'store' }],
-      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: volume || raios.n ? 'store' : 'discard' }
+      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: lago || volume || raios.n ? 'store' : 'discard' }
     })
     if (ceu) this.desenharCeu(opacos, ceu)
-    const pipelines = material?.pipelines || this.estado.pipelines
-    opacos.setBindGroup(0, this.grupo)
-    opacos.setBindGroup(1, this.sombraBind)
-    let atual = -1
-    for (const [i, l] of lotes.entries()) {
-      const variante = (l.dupla ? 3 : 0) + (l.misturar || 0)
-      if (variante !== atual) {
-        atual = variante
-        opacos.setPipeline(pipelines[atual])
-      }
-      opacos.setBindGroup(2, l.textura)
-      opacos.setBindGroup(3, l.terrenoBind)
-      opacos.setVertexBuffer(0, l.g.p)
-      opacos.setVertexBuffer(1, l.g.n)
-      opacos.setVertexBuffer(2, l.g.uv)
-      opacos.setVertexBuffer(3, l.g.face)
-      if (recorte && !l.misturar) opacos.drawIndirect(this.comandos, i * 16)
-      else opacos.draw(l.g.count, l.ents.length, 0, l.inicio)
-    }
-    if (usaParticulas) this.particulas.desenhar(opacos)
+    this.desenharMalhas(opacos, lotesOpacos, this.grupo, pipelines, recorte)
+    this.desenharContornos(opacos, lotesOpacos, recorte)
+    this.desenharMalhas(opacos, transparentes, this.grupo, pipelines, false)
+    if (!lago && usaParticulas) this.particulas.desenhar(opacos)
     opacos.end()
-    if (volume) this.raios(cmd, alvo, volume, true)
+    if (lago) {
+      this.lago.desenhar(cmd, alvo, o, C, lago, this.r.model(lago, lago.c.mesh))
+      if (usaParticulas && this.particulas.quantidade) {
+        const passe = cmd.beginRenderPass({
+          colorAttachments: [{ view: alvo.cor.createView(), loadOp: 'load', storeOp: 'store' }],
+          depthStencilAttachment: { view: alvo.prof.createView(), depthReadOnly: true }
+        })
+        this.particulas.desenhar(passe)
+        passe.end()
+      }
+    }
+    if (volume) this.comporRaios(cmd, alvo, volume, raios)
     else if (raios.n) this.raios(cmd, alvo, raios.dados, false)
     this.pos.render(cmd, alvo, perfil, o.time ?? performance.now() / 1000)
     cmd.copyTextureToBuffer({ texture: alvo.saida }, { buffer: alvo.leitura, bytesPerRow: alvo.linha }, [w, h])
@@ -1154,7 +1296,7 @@ class RuneRendererGPU {
       alvo.leitura.unmap()
       this.contagemLotes = lotes.length
       this.recorteUsado = recorte
-      this.quadro = { C, pixels: alvo.pixels, contagem: lotes.reduce((n, l) => n + l.ents.length, 0) }
+      this.quadro = { C, pixels: alvo.pixels, contagem: lotes.reduce((n, l) => n + l.ents.length, lago ? 1 : 0) }
     }).catch(err => {
       if (this.alvo === alvo) {
         console.warn('Rune WebGPU: ' + err.message)
@@ -1215,7 +1357,9 @@ class RuneRendererGPU {
     this.semTerreno.destroy()
     for (const g of this.terrenos.values()) this.soltarTerreno(g)
     this.terrenos.clear()
-    if (this.ceuBuffer) this.ceuBuffer.destroy()
+    this.lago?.liberar()
+    if (this.cenaReflexo) this.cenaReflexo.destroy()
+    for (const a of this.ceuAlvos) if (a) a.buffer.destroy()
     for (const filtros of this.texturas.values()) for (const t of filtros.values()) t.tex.destroy()
     this.texturas.clear()
     for (const p of this.passesRaios) if (p) p.buffer.destroy()
