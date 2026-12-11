@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.11'
+  const VERSION = '1.32.12'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0

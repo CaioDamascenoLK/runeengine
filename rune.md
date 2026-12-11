@@ -476,6 +476,17 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Cenas compatíveis com WebGPU sem neblina usam o passe radial. As
   cenas com recursos que exigem WebGL2 também usam raios radiais.
 
+## Céu e vento em WebGPU (1.32.12)
+
+- O céu usa a mesma direção de câmera, cores, estrelas e ruído do WebGL2.
+  O Clima fornece as coordenadas de deslocamento das nuvens e a direção
+  e força do vento para os vértices. Céu por imagem permanece em WebGL2.
+- O balanço usa a altura do vértice e mantém a base fixa. O mapa de
+  sombras também usa as posições deformadas. Instâncias compartilham
+  a geometria e mantêm suas intensidades independentes.
+- A ondulação de cauda está disponível para malhas compatíveis. A água e
+  o contorno dos peixes no cardume padrão ainda exigem WebGL2.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

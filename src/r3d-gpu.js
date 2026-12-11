@@ -127,7 +127,7 @@ struct Instancia {
 }
 `
 const RUNE_GPU_INST_FLOATS = 52
-const RUNE_GPU_CENA_FLOATS = 180
+const RUNE_GPU_CENA_FLOATS = 184
 
 const RUNE_WGSL_RECORTE = `
 ${RUNE_WGSL_INSTANCIA}
@@ -176,6 +176,7 @@ struct Cena {
   luzes: array<Luz, 8>,
   olhoNeblina: vec4f,
   corNeblina: vec4f,
+  vento: vec4f,
 }
 ${RUNE_WGSL_INSTANCIA}
 struct Fragmento {
@@ -213,10 +214,32 @@ fn mapear(e: Instancia, p: vec3f, mundo: vec3f, face: vec3f, uv: vec2f) -> vec2f
   if (e.mapeamento.z > 0.5) { u = vec2f(u.y, -u.x); }
   return u * e.mapeamento.w;
 }
+fn mover(e: Instancia, p: vec3f, uv: vec2f) -> vec4f {
+  let cauda = clamp(p.z + 0.08, 0, 0.6);
+  let tempo = cena.sol.w;
+  let peixe = sin(tempo * 11.0 + dot(e.modelo[3].xz, vec2f(1.7, 2.1)) - p.z * 8.0) * cauda * cauda * e.superficie.z;
+  let mundo = e.modelo * vec4f(p + vec3f(peixe, 0, 0), 1);
+  let forca = e.material.w;
+  if (forca <= 0.0) { return mundo; }
+  let noTerreno = e.superficie.w > 0.5;
+  let h = select(clamp(p.y + 0.5, 0, 1), uv.x, noTerreno);
+  let o = select(e.modelo[3].xyz, mundo.xyz, noTerreno);
+  let rajada = cena.vento.z;
+  let k = h * h * forca * (1.0 + rajada * 1.4) * select(1.0, min(rajada * 2.0, 1.0), noTerreno);
+  let t = tempo * (1.0 + rajada * 0.8);
+  var x = (sin(t * 1.5 + o.x * 0.9 + o.z * 0.6 + h * 1.7) * 0.8 + sin(t * 2.7 + o.z * 1.3) * 0.2) * k;
+  var z = (cos(t * 1.2 + o.z * 0.8 + o.x * 0.5 + h * 1.3) * 0.6 + cos(t * 2.3 + o.x * 1.1) * 0.15) * k;
+  if (rajada > 0.001) {
+    let gv = 0.6 + 0.3 * sin(cena.vento.w * 1.3 + o.x * 0.11 + o.z * 0.07) + 0.2 * sin(cena.vento.w * 3.1 + o.x * 0.5 + o.z * 0.3);
+    let dir = cena.vento.xy * rajada * gv * h * h * forca * 2.2 * max(length(e.modelo[1].xyz), 0.5);
+    x += dir.x;
+    z += dir.y;
+  }
+  return mundo + vec4f(x, 0, z, 0);
+}
 @vertex fn malha(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) face: vec3f, @builtin(instance_index) i: u32) -> Fragmento {
   let e = objetos[indices[i]];
-  let desloc = sin(cena.sol.w * 1.6 + e.modelo[3].x * 0.9 + p.y) * e.material.w * pow(clamp(p.y + 0.5, 0, 1), 2);
-  let w = e.modelo * vec4f(p + vec3f(desloc, 0, 0), 1);
+  let w = mover(e, p, uv);
   return Fragmento(recorte(cena.vp * w), w.xyz, e.normal * n, e.cor, e.material, mapear(e, p, w.xyz, face, uv), e.superficie.xy);
 }
 struct FragmentoSombra {
@@ -225,7 +248,7 @@ struct FragmentoSombra {
 }
 @vertex fn sombra(@location(0) p: vec3f, @location(2) uv: vec2f, @location(3) face: vec3f, @builtin(instance_index) i: u32) -> FragmentoSombra {
   let e = objetos[i];
-  let w = e.modelo * vec4f(p, 1);
+  let w = mover(e, p, uv);
   return FragmentoSombra(recorte(cena.solVp * w), mapear(e, p, w.xyz, face, uv));
 }
 @fragment fn sombraCorte(v: FragmentoSombra) {
@@ -377,19 +400,97 @@ fn visibilidade(mundo: vec3f) -> f32 {
 }
 `
 
+const RUNE_WGSL_CEU = `
+struct Ceu {
+  inversa: mat4x4f,
+  topo: vec4f,
+  horizonte: vec4f,
+  base: vec4f,
+  dir: vec4f,
+  sol: vec4f,
+  efeitos: vec4f,
+  nuvens: vec4f,
+  nuvensLuz: vec4f,
+  nuvensSombra: vec4f,
+}
+struct TelaCeu {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
+}
+@group(0) @binding(0) var<uniform> ceu: Ceu;
+@vertex fn fundo(@builtin(vertex_index) i: u32) -> TelaCeu {
+  let pontos = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return TelaCeu(vec4f(pontos[i], 1, 1), pontos[i]);
+}
+fn hash(p: vec3f) -> f32 {
+  let q = fract(p * 0.3183099 + vec3f(0.71, 0.113, 0.419)) * 17.0;
+  return fract(q.x * q.y * q.z * (q.x + q.y + q.z));
+}
+fn hashNuvem(p: vec2f) -> f32 {
+  var q = fract(p.xyx * 0.1031);
+  q += vec3f(dot(q, q.yzx + 33.33));
+  return fract((q.x + q.y) * q.z);
+}
+fn ruido(p: vec2f) -> f32 {
+  let i = floor(p);
+  let fr = fract(p);
+  let f = fr * fr * (3.0 - 2.0 * fr);
+  return mix(mix(hashNuvem(i), hashNuvem(i + vec2f(1, 0)), f.x), mix(hashNuvem(i + vec2f(0, 1)), hashNuvem(i + vec2f(1)), f.x), f.y);
+}
+fn nuvem(p: vec2f) -> f32 {
+  var q = p;
+  var v = 0.0;
+  var a = 0.5;
+  for (var i = 0u; i < 5u; i++) {
+    v += a * ruido(q);
+    q = q * 2.03 + vec2f(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v * 0.78 + ruido(p * 0.23 + 3.7) * 0.22;
+}
+@fragment fn pintarCeu(v: TelaCeu) -> @location(0) vec4f {
+  let ponto = ceu.inversa * vec4f(v.uv, -1, 1);
+  let d = normalize(ponto.xyz / ponto.w);
+  let y = d.y;
+  var c = select(mix(ceu.horizonte.rgb, ceu.base.rgb, pow(clamp(-y * 1.6, 0, 1), 0.45)), mix(ceu.horizonte.rgb, ceu.topo.rgb, sqrt(max(y, 0.0))), y >= 0);
+  let s = max(dot(d, ceu.dir.xyz), 0.0);
+  c += ceu.sol.rgb * ((pow(s, 6.0) * 0.18 + pow(s, 48.0) * 0.35) * ceu.efeitos.x + smoothstep(0.99935, 0.99965, s) * ceu.efeitos.y * 2.0);
+  if (ceu.efeitos.z > 0.01) {
+    let q = d * 210.0;
+    let h = hash(floor(q));
+    let estrela = step(0.9965, h) * (1.0 - smoothstep(0.0, 0.32, length(fract(q) - 0.5))) * smoothstep(-0.02, 0.2, y);
+    c += vec3f(estrela * (0.6 + 0.4 * fract(h * 91.7)) * min(ceu.efeitos.z, 1.0));
+  }
+  if (ceu.nuvens.x > 0.001 && y > -0.03) {
+    let q = d.xz / (max(y, 0.0) + 0.12) * 1.6 + ceu.nuvens.zw * 40.0;
+    let n = nuvem(q);
+    let ns = nuvem(q + ceu.dir.xz * 0.35);
+    let th = mix(0.7, 0.1, clamp(ceu.nuvens.x, 0, 1));
+    let dens = smoothstep(th, th + 0.16, n) * smoothstep(-0.03, 0.16, y);
+    var cor = mix(ceu.nuvensSombra.rgb, ceu.nuvensLuz.rgb, clamp(0.55 + (n - ns) * 4.0, 0, 1));
+    cor *= mix(1.0, 0.6, ceu.nuvens.y * smoothstep(th, th + 0.5, n));
+    cor += ceu.sol.rgb * (pow(s, 10.0) * (1.0 - dens) * 1.4 + pow(s, 3.0) * 0.12);
+    c = mix(c, cor, dens * 0.97);
+  }
+  return vec4f(min(c, vec3f(1.0)), 1);
+}
+`
+
 class RuneRendererGPU {
   static compativel (r, o) {
-    if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || o.clima || o.agua || o.chuva ||
-      o.parts?.length || o.liq?.length || o.extra?.length || (o.skins && o.skins.size !== 0) || o.scene.visual ||
-      o.scene.lodAdaptativo || o.scene.oclusao || (o.scene.ceu && o.scene.ceu !== 'cor')) return false
+    const ceu = o.clima?.cena.ceu || o.scene.ceu || 'cor'
+    if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || o.agua || o.chuva ||
+      o.parts?.length || o.liq?.length || (o.skins && o.skins.size !== 0) || o.scene.visual ||
+      o.scene.lodAdaptativo || o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
+    if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe)) return false
     let solares = 0
-    for (const e of o.ents) {
+    for (const e of o.ents.concat(o.extra || [])) {
       if (e.hide || e.active === false) continue
       const m = e.c.mesh
       if (m && shaderFonte(e.c.shader, 'glsl') && !shaderFonte(e.c.shader, 'wgsl')) return false
       if (m && (m.texViva || m.reflexo || m.aguaSuperficie || (m.tex && (m.texAlfa === 'luz' || m.relevo > 0)) ||
         m.naCamera || m.arred || m.shape === 'terreno' || m.shape === 'model' || m.estilo === 'realista' ||
-        m.outline || m.balanco || m.ondulaPeixe)) return false
+        m.outline)) return false
       const l = e.c.light
       if (!l) continue
       if (l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false
@@ -533,7 +634,7 @@ class RuneRendererGPU {
     const porGeo = new Map()
     const usadas = new Set()
     const transparentes = []
-    for (const e of o.ents) {
+    for (const e of (o.extra || []).concat(o.ents)) {
       const m = e.c.mesh || this.guia(e, o)
       if (!m || e.hide || e.active === false) continue
       const g = this.r.geoBase(m, o.assets, e).g
@@ -566,7 +667,7 @@ class RuneRendererGPU {
     return { opacos, transparentes }
   }
 
-  grupos (lotes, inicioDireto, material, assets) {
+  grupos (lotes, inicioDireto, material, o) {
     const total = lotes.reduce((n, l) => n + l.ents.length, 0)
     const stride = RUNE_GPU_INST_FLOATS
     if (this.instancias.length < total * stride || !this.instBuffer) {
@@ -596,21 +697,24 @@ class RuneRendererGPU {
         dados.set(W, j)
         dados.set([inv[0], inv[4], inv[8], 0, inv[1], inv[5], inv[9], 0, inv[2], inv[6], inv[10], 0], j + 16)
         const slot = material?.lista.get(shaderFonte(e.c.shader, 'wgsl')) || 0
-        const onda = e.c.shader?.on !== false ? SHADER_PRESETS[e.c.shader?.preset]?.[4] || 0 : 0
-        dados.set([...cor, slot, m.glow || 0, (est === 'cartoon' ? 1 : 0) + (m.plano ? 2 : 0), m.semLuz ? 1 : 0, onda], j + 28)
+        const presetOnda = e.c.shader?.on !== false ? SHADER_PRESETS[e.c.shader?.preset]?.[4] || 0 : 0
+        const onda = Number(m.balanco) || presetOnda
+        const glow = (m.glow || 0) * (m.brilhoNoite ? o.noite ?? 1 : 1)
+        dados.set([...cor, slot, glow, (est === 'cartoon' ? 1 : 0) + (m.plano ? 2 : 0), m.semLuz ? 1 : 0, onda], j + 28)
         const centro = R3D.M.xf(W, ...l.g.centro, 1)
-        const tam = m.geo?.raw ? 1e12 : l.g.raio * Math.max(Math.abs(e.sx ?? 1), Math.abs(e.sy ?? 1), Math.abs(e.sz ?? 1), m.gizmo || 0)
+        const escala = Math.max(Math.abs(e.sx ?? 1), Math.abs(e.sy ?? 1), Math.abs(e.sz ?? 1), m.gizmo || 0)
+        const tam = m.geo?.raw ? 1e12 : (l.g.raio + (m.ondulaPeixe ? 0.2 : 0)) * escala + Math.max(0, onda) * (3.4 + 4 * Math.max(0.5, escala))
         dados.set([centro[0], centro[1], centro[2], tam], j + 36)
         const tm = m.texModo || 'auto'
         const flat = !m.shape || ['cube', 'plane', 'editavel'].includes(m.shape)
-        const modo = l.textura === this.brancoBind ? 0 : tm === 'mundo' ? 2 : tm === 'pintura' || R3D.estica(m, assets) ? 0 : flat ? 1 : 3
+        const modo = l.textura === this.brancoBind ? 0 : tm === 'mundo' ? 2 : tm === 'pintura' || R3D.estica(m, o.assets) ? 0 : flat ? 1 : 3
         const s = Math.max(0.01, Number(m.texTam) || 1)
         const ax = Math.abs(e.sx ?? 1), ay = Math.abs(e.sy ?? 1), az = Math.abs(e.sz ?? 1)
         const per = Math.PI * Math.max(ax, az)
         const tile = l.textura !== this.brancoBind && !modo && tm !== 'pintura' ? m.tile || 1 : 1
         dados.set([Math.max(1, Math.round(per / s)), Math.max(1, Math.round((m.shape === 'sphere' ? per / 2 : ay) / s)), l.textura !== this.brancoBind && m.texGiro ? 1 : 0, tile], j + 40)
         dados.set(modo === 2 ? [1 / s, 1 / s, 1 / s, modo] : [ax / s, ay / s, az / s, modo], j + 44)
-        dados.set([m.alpha ?? 1, m.texAlfa === 'suave' || m.texAlfa === 'somar' ? 1 : 0, 0, 0], j + 48)
+        dados.set([m.alpha ?? 1, m.texAlfa === 'suave' || m.texAlfa === 'somar' ? 1 : 0, m.ondulaPeixe ? 0.55 : 0, m.ventoTerreno ? 1 : 0], j + 48)
       }
     }
     if (total) this.d.queue.writeBuffer(this.instBuffer, 0, dados.subarray(0, total * stride))
@@ -651,7 +755,7 @@ class RuneRendererGPU {
     compute.end()
   }
 
-  luzes (o, C, lotes) {
+  luzes (o, C, lotes, ceu) {
     const dados = new Float32Array(RUNE_GPU_CENA_FLOATS)
     dados.set(R3D.M.mul(C.P, C.V))
     dados.set(R3D.hex(o.scene.ambient || '#3a3550'), 32)
@@ -663,19 +767,23 @@ class RuneRendererGPU {
     dados.set([-Math.cos(pit) * Math.sin(yaw), -Math.sin(pit), -Math.cos(pit) * Math.cos(yaw)], 40)
     const dist = e => Math.hypot(e.x - C.eye[0], e.y - C.eye[1], e.z - C.eye[2])
     const ent = o.ents.filter(e => e.c.light && !e.hide && e.active !== false).sort((a, b) => (b.c.light.tipo === 'sol') - (a.c.light.tipo === 'sol') || dist(a) - dist(b)).slice(0, 8)
+    const solClima = o.ents.find(e => e.c.light?.tipo === 'sol' && !e.hide && e.active !== false)
     let solVp = null
     ent.forEach((e, i) => {
       const l = e.c.light
-      const dir = R3D.lightDir(e, o.ents)
+      const cl = e === solClima ? o.clima?.sol : null
+      const dir = cl?.dir || R3D.lightDir(e, o.ents)
       const direcional = l.tipo === 'sol'
       const sombras = direcional && R3D.fazSombra(e)
       const j = 44 + i * 16
-      dados.set([e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8, ...R3D.hex(l.color).map(c => c * (l.power ?? 1)), sombras ? l.forcaSombra ?? 1 : 0, ...dir, direcional ? 2 : l.tipo === 'cone' ? 1 : 0, ...this.cone(l)], j)
+      const cor = (cl?.cor || R3D.hex(l.color)).map(c => c * (l.power ?? 1) * (cl?.forca ?? 1))
+      dados.set([e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8, ...cor, sombras ? (l.forcaSombra ?? 1) * (cl?.sombra ?? 1) : 0, ...dir, direcional ? 2 : l.tipo === 'cone' ? 1 : 0, ...this.cone(l)], j)
       if (sombras) solVp = this.cameraSombra(dir, lotes)
     })
     if (solVp) dados.set(solVp, 16)
     dados.set([...C.eye, Math.max(0, Number(o.scene.fog) || 0)], 172)
-    dados.set(R3D.hex(o.scene.fogColor || o.scene.bg), 176)
+    dados.set(o.scene.fogColor ? R3D.hex(o.scene.fogColor) : ceu?.subarray(20, 23) || R3D.hex(o.scene.bg), 176)
+    if (o.clima?.vento) dados.set(o.clima.vento, 180)
     this.d.queue.writeBuffer(this.cenaBuffer, 0, dados)
     return solVp
   }
@@ -710,6 +818,7 @@ class RuneRendererGPU {
     const w = r.cv.width
     const h = r.cv.height
     if (!w || !h || w > this.d.limits.maxTextureDimension2D || h > this.d.limits.maxTextureDimension2D) return false
+    if (o.clima) o = { ...o, scene: { ...o.scene, ...o.clima.cena, fog: (Number(o.scene.fog) || 0) + (Number(o.clima.neblina) || 0) } }
     const shaders = shaderLista(o, 'wgsl')
     const material = shaders.size ? RUNE_WEBGPU.material(this.estado, shaders) : null
     if (material && !material.pipelines) return false
@@ -724,6 +833,52 @@ class RuneRendererGPU {
     this.apresentar(w, h, quadro)
     if (o.editor) r.guides(o)
     return true
+  }
+
+  ceuDados (o, C) {
+    const mode = o.scene.ceu || 'cor'
+    if (mode === 'cor') return null
+    const pre = R3D.SKY[mode] || R3D.SKY.dia
+    const cl = o.clima
+    const sol = o.ents.find(e => e.c.light?.tipo === 'sol' && !e.hide && e.active !== false)
+    const dir = cl ? cl.sol.dir.map(x => -x) : sol ? R3D.lightDir(sol, o.ents).map(x => -x) : [0.42, 0.55, -0.72]
+    const ln = Math.hypot(...dir) || 1
+    const sun = R3D.hex(pre.sun)
+    const cor = cl ? cl.ceu.sunC : sol ? R3D.hex(sol.c.light.color).map((v, i) => (v + sun[i]) * 0.5) : sun
+    const efeitos = (cl ? cl.ceu.k : pre.k).slice()
+    if (dir[1] <= -0.05) efeitos[1] = 0
+    const V = Array.from(C.V)
+    V[12] = V[13] = V[14] = 0
+    const dados = new Float32Array(52)
+    dados.set(R3D.M.inv(R3D.M.mul(C.P, V)))
+    dados.set(cl ? cl.ceu.top : R3D.hex(o.scene.ceuTopo || pre.top), 16)
+    dados.set(cl ? cl.ceu.hor : R3D.hex(o.scene.ceuHorizonte || pre.hor), 20)
+    dados.set(cl ? cl.ceu.bot : R3D.hex(pre.bot), 24)
+    dados.set(dir.map(x => x / ln), 28)
+    dados.set(cor, 32)
+    dados.set(efeitos, 36)
+    if (cl) {
+      dados.set(cl.ceu.nuv, 40)
+      dados.set(cl.ceu.nuvL, 44)
+      dados.set(cl.ceu.nuvS, 48)
+    }
+    return dados
+  }
+
+  desenharCeu (passe, dados) {
+    if (!this.ceuPipeline) {
+      const module = this.d.createShaderModule({ code: RUNE_WGSL_CEU })
+      this.ceuPipeline = this.d.createRenderPipeline({
+        layout: 'auto', vertex: { module, entryPoint: 'fundo' }, fragment: { module, entryPoint: 'pintarCeu', targets: [{ format: this.estado.formato }] },
+        depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'always' }
+      })
+      this.ceuBuffer = this.d.createBuffer({ size: dados.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      this.ceuBind = this.d.createBindGroup({ layout: this.ceuPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.ceuBuffer } }] })
+    }
+    this.d.queue.writeBuffer(this.ceuBuffer, 0, dados)
+    passe.setPipeline(this.ceuPipeline)
+    passe.setBindGroup(0, this.ceuBind)
+    passe.draw(3)
   }
 
   raiosVolume (o, C, solVp) {
@@ -744,7 +899,7 @@ class RuneRendererGPU {
       const sombra = sol && solVp && R3D.fazSombra(e) ? l.forcaSombra ?? 1 : 0
       dados.set([
         e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8,
-        ...R3D.lightDir(e, o.ents), sol ? 2 : l.tipo === 'cone' ? 1 : 0,
+        ...(sol && o.clima ? o.clima.sol.dir : R3D.lightDir(e, o.ents)), sol ? 2 : l.tipo === 'cone' ? 1 : 0,
         ...R3D.hex(l.raiosCor || l.color || '#ffe6af'), intensidade * decaimento,
         ...this.cone(l), sombra, 0
       ], k)
@@ -789,8 +944,9 @@ class RuneRendererGPU {
     const lotes = lotesOpacos.concat(transparentes)
     const totalOpacos = lotesOpacos.reduce((n, l) => n + l.ents.length, 0)
     const recorte = !!this.estado.recorte && !o.semFrustum && totalOpacos >= 128 && lotesOpacos.length <= 1024
-    this.grupos(lotes, recorte ? totalOpacos : 0, material, o.assets)
-    const solVp = this.luzes(o, C, lotes)
+    this.grupos(lotes, recorte ? totalOpacos : 0, material, o)
+    const ceu = this.ceuDados(o, C)
+    const solVp = this.luzes(o, C, lotes, ceu)
     const volume = this.raiosVolume(o, C, solVp)
     const raios = volume ? null : R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
@@ -818,6 +974,7 @@ class RuneRendererGPU {
       colorAttachments: [{ view: alvo.cor.createView(), clearValue: [...bg, 1], loadOp: 'clear', storeOp: 'store' }],
       depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: volume || raios.n ? 'store' : 'discard' }
     })
+    if (ceu) this.desenharCeu(opacos, ceu)
     const pipelines = material?.pipelines || this.estado.pipelines
     opacos.setBindGroup(0, this.grupo)
     opacos.setBindGroup(1, this.sombraBind)
@@ -913,6 +1070,7 @@ class RuneRendererGPU {
     this.cenaBuffer.destroy()
     this.sombra.destroy()
     this.branco.destroy()
+    if (this.ceuBuffer) this.ceuBuffer.destroy()
     for (const filtros of this.texturas.values()) for (const t of filtros.values()) t.tex.destroy()
     this.texturas.clear()
     for (const p of this.passesRaios) if (p) p.buffer.destroy()
