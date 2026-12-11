@@ -278,17 +278,25 @@ function hostStart () {
   })
 }
 window.runePedirFechar = async () => {
-  const fechar = () => hostFetch('/rune/fechar', { method: 'POST' }).catch(() => null)
-  if (!ED.P || !ED.dirty) return fechar()
+  if (HOST.fechando) return
+  HOST.fechando = true
+  const fechar = () => hostFetch('/rune/fechar', { method: 'POST' })
   try {
-    await autosave()
+    if (!ED.P || !ED.dirty) {
+      await fechar()
+      return
+    }
+    const r = await modal({ title: T('Fechar a Rune?'), body: h('p', null, T('O projeto tem mudanças que ainda não foram salvas em arquivo.')), acts: [{ label: T('Cancelar'), value: 0 }, { label: T('Não salvar'), value: 1 }, { label: T('Salvar'), value: 2, kind: 'pri' }] })
+    if (r === 2 && await saveProject(false)) await fechar()
+    else if (r === 1) {
+      await hostBackup()
+      await fechar()
+    }
   } catch (err) {
-    ED.dirty = true
+    toast(T('Não deu pra fechar') + ': ' + err.message, 'err', 5000)
+  } finally {
+    HOST.fechando = false
   }
-  const r = await modal({ title: T('Fechar a Rune?'), body: h('p', null, T('O projeto tem mudanças que ainda não foram salvas em arquivo.')), acts: [{ label: T('Cancelar'), value: 0 }, { label: T('Fechar sem salvar'), value: 1 }, { label: T('Salvar e fechar'), value: 2, kind: 'pri' }] })
-  if (r === 2) {
-    if (await saveProject(false)) fechar()
-  } else if (r === 1) fechar()
 }
 async function hostOpen (path, guarded) {
   if (!guarded && !await guardDirty()) return

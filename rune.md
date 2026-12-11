@@ -312,6 +312,17 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - Na gravação diferencial, os recursos já na posição esperada não são copiados.
   Recursos movidos são lidos antes de qualquer gravação concorrente.
 
+## Janela do editor (1.31.4)
+
+- No launcher, `setSaveState` põe o nome e a marca de alterações em
+  `document.title`. O WebView2 repassa a alteração para `SetWindowTextW`.
+- O X do Windows envia `WM_CLOSE` para `pedirFecharPagina`. A função
+  `window.runePedirFechar` impede duas confirmações simultâneas e pede o
+  fechamento nativo depois da decisão.
+- No Linux, o pacote atual usa Chromium em modo aplicativo. Ao fechar pelo
+  X nesse modo, a confirmação fica a cargo do navegador. O atalho do
+  instalador usa `StartupWMClass=RuneEngine` e o ícone `rune-engine`.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
