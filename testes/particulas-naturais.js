@@ -28,6 +28,9 @@ async function rodar () {
       const folhas = R.partState()
       folhas.list.push(p('folhas', 1, 0, 0.02, 0))
       passo(emissor('folhas'), folhas, { vento: [1, 0, 0.8], superficie: () => [0, false] }, 45)
+      const semVento = R.partState()
+      semVento.list.push(p('folhas', 1, 0, 0.02, 0))
+      passo(emissor('folhas'), semVento, { vento: [0, 0, 0], superficie: () => [0, false] }, 45)
       const folha = folhas.list[0]
       const t = TER.novo(33, 12)
       const veg = TER.novaVeg('grama')
@@ -58,11 +61,11 @@ async function rodar () {
       const fora = r.forcaFeixe(cena, { x: 8, y: 3, z: -0.8 })
       const png = cv.toDataURL()
       r.liberar()
-      return { pulso: Math.max(...fogo) - Math.min(...fogo), ondas, chao: folha.noChao, vento: folha.x > 0.05, raiz, ponta, dentro, fora, png }
+      return { pulso: Math.max(...fogo) - Math.min(...fogo), ondas, chao: folha.noChao, vento: folha.x - semVento.list[0].x > 0.02, raiz, ponta, dentro, fora, png }
     })
     assert.ok(dados.pulso > 0.5)
     assert.equal(dados.ondas, 1)
-    assert.ok(dados.chao && dados.vento)
+    assert.ok(dados.chao && dados.vento, 'a folha deve rolar com a rajada e pousar')
     assert.ok(dados.raiz && dados.ponta)
     assert.ok(dados.dentro > 0.2 && dados.fora === 0)
     if (process.env.RUNE_CAPTURA) await writeFile(process.env.RUNE_CAPTURA, Buffer.from(dados.png.split(',')[1], 'base64'))
