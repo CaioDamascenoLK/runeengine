@@ -1,4 +1,7 @@
-const EN_TXT = `Depurar fios	Trace wires
+const EN_TXT = `Um arquivo .rune	A .rune file
+Escolher onde criar o projeto	Choose where to create the project
+A escolha de pasta está indisponível.	Folder selection is unavailable.
+Depurar fios	Trace wires
 Instância em execução	Running instance
 Objeto fora da cena	Object outside the scene
 Inicie o jogo (F5)	Start the game (F5)

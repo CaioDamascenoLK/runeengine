@@ -88,8 +88,7 @@ class PastaHost {
     return readURL(new Blob([await r.blob()], { type: pastaMime(cam) }))
   }
   async gravar (cam, cont) {
-    const r = await hostFetch('/rune/salvar?caminho=' + encodeURIComponent(this.abs(cam)), { method: 'POST', body: await pastaBlob(cont) })
-    if (!r.ok) throw new Error(await r.text())
+    await hostGravar(this.abs(cam), await pastaBlob(cont))
   }
   async apagar (cam) {
     const r = await hostFetch('/rune/apagar?caminho=' + encodeURIComponent(this.abs(cam)), { method: 'POST' })

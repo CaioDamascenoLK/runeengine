@@ -2,6 +2,7 @@ const { spawnSync } = require('child_process')
 const path = require('path')
 const fs = require('fs')
 const TODOS = ['boot', 'fps', 'castelo', 'mole', 'tex', 'edgebug', 'liq', 'pano3d', 'drape', 'imp3d', 'osso', 'bsptest', 'audio3d', 'sky', 'vis', 'nrm', 'here', 'molde', 'rpg', 'sfx', 'para', 'formas', 'zips', 'multi', 'estica', 'fechar', 'fonte', 'redondo', 'nave', 'comp', 'hud', 'pai', 'hud2', 'luzes4']
+if (process.platform === 'linux' && fs.existsSync(path.join(__dirname, '..', 'dist', 'RuneEngine-linux'))) TODOS.push('dialogos')
 const pedidos = process.argv.slice(2)
 const lista = pedidos.length ? pedidos : TODOS
 const ruins = []

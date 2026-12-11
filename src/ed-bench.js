@@ -20,7 +20,7 @@ const BENCH = {
       const json = JSON.stringify(dados, null, 2)
       const body = h('pre', { style: { maxHeight: '52vh', overflow: 'auto', minWidth: 'min(440px, 70vw)' } }, json)
       const baixar = await modal({ title: T('Perfil de desempenho 3D'), body, acts: [{ label: T('Fechar'), value: false }, { label: T('Baixar JSON'), value: true, kind: 'pri' }] })
-      if (baixar) await saveBlob(new Blob([json], { type: 'application/json' }), 'Rune-perfil.json', 'JSON', '.json')
+      if (baixar) await saveBlob('Rune-perfil.json', new Blob([json], { type: 'application/json' }), 'JSON', '.json', 'application/json')
     } finally {
       if (r.perfilAtivo === p) r.encerrarPerfil()
       this.perfilRodando = false

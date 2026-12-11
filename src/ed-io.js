@@ -97,6 +97,19 @@ function makeZip (files) {
 }
 
 async function saveBlob (name, blob, desc, ext, mime) {
+  if (HOST.on) {
+    try {
+      const caminho = await hostDialogo({ tipo: 'salvar', titulo: T('Salvar como'), nome: name, extensao: ext, filtros: [{ nome: T(desc), ext: [ext] }] })
+      if (caminho === '') return null
+      if (caminho !== null) {
+        await hostGravar(caminho, blob)
+        return { disk: caminho }
+      }
+    } catch (err) {
+      toast(T('Não deu pra salvar') + ': ' + err.message, 'err', 6000)
+      return null
+    }
+  }
   if (window.showSaveFilePicker && !ED.noPicker) {
     try {
       const hd = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }] })
@@ -146,6 +159,16 @@ function hostFetch (path, opt) {
   o.headers = Object.assign({ 'X-Rune': HOST.token }, o.headers || {})
   return fetch(path, o)
 }
+async function hostDialogo (pedido) {
+  const r = await hostFetch('/rune/dialogo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pedido) })
+  if (r.status === 501) return null
+  if (!r.ok) throw new Error(await r.text())
+  return (await r.json()).caminho
+}
+async function hostGravar (caminho, blob) {
+  const r = await hostFetch('/rune/salvar?caminho=' + encodeURIComponent(caminho), { method: 'POST', body: blob })
+  if (!r.ok) throw new Error(await r.text())
+}
 function hostStart () {
   if (!HOST.on) return
   let busy = false
@@ -185,8 +208,8 @@ window.runePedirFechar = async () => {
     if (await saveProject(false)) fechar()
   } else if (r === 1) fechar()
 }
-async function hostOpen (path) {
-  if (!await guardDirty()) return
+async function hostOpen (path, guarded) {
+  if (!guarded && !await guardDirty()) return
   try {
     const r = await hostFetch('/rune/ler?caminho=' + encodeURIComponent(path))
     const txt = await r.text()
@@ -214,7 +237,7 @@ async function saveProject (as) {
       toast(T('Não deu pra salvar na pasta') + ': ' + err.message + '. ' + T('Escolha onde salvar.'), 'err', 7000)
     }
   }
-  if ((as || (!ED.handle && !ED.disk)) && window.showDirectoryPicker && !ED.noPicker) {
+  if ((as || (!ED.handle && !ED.disk)) && (HOST.on || (window.showDirectoryPicker && !ED.noPicker))) {
     const jeito = await modal({ title: T('Salvar como'), text: T('Como guardar o projeto?'), body: h('div', { class: 'salvar-jeitos' },
       h('button', { class: 'jeito', onclick: () => modalDone && modalDone('pasta') }, ic('folder'), h('div', null, h('b', null, T('Pasta do projeto')), h('span', null, T('Imagens, sons, modelos, cenas e código em arquivos separados. Salva rápido, dá pra editar os recursos em outros programas e usar com git.')))),
       h('button', { class: 'jeito', onclick: () => modalDone && modalDone('arquivo') }, ic('save'), h('div', null, h('b', null, T('Arquivo único .rune')), h('span', null, T('Tudo num arquivo só. Bom pra mandar pra alguém ou guardar uma cópia.'))))),
@@ -223,7 +246,11 @@ async function saveProject (as) {
     if (jeito === 'pasta') {
       let bk = null
       try {
-        bk = await PASTA.escolherDestino(ED.P)
+        const caminho = HOST.on ? await hostDialogo({ tipo: 'pasta', titulo: T('Escolher onde criar o projeto'), projeto: pastaNome(ED.P.name) }) : null
+        if (caminho === '') return false
+        if (caminho !== null) bk = new PastaHost(caminho)
+        else if (window.showDirectoryPicker && !ED.noPicker) bk = await PASTA.escolherDestino(ED.P)
+        else throw new Error(T('A escolha de pasta está indisponível.'))
       } catch (err) {
         if (err && err.name === 'AbortError') return false
         if (err && err.name === 'SecurityError') ED.noPicker = true
@@ -247,8 +274,7 @@ async function saveProject (as) {
   const blob = new Blob([serial(ED.P)], { type: 'application/json' })
   if (!as && ED.disk && HOST.on) {
     try {
-      const r = await hostFetch('/rune/salvar?caminho=' + encodeURIComponent(ED.disk), { method: 'POST', body: blob })
-      if (!r.ok) throw new Error(await r.text())
+      await hostGravar(ED.disk, blob)
       markSaved(`“${ED.P.name}” salvo.`)
       return true
     } catch (err) {
@@ -266,11 +292,11 @@ async function saveProject (as) {
       ED.handle = null
     }
   }
-  const r = await saveBlob(fileSafe(ED.P.name) + '.rune', blob, 'Projeto da Rune', '.rune', 'application/json')
+  const r = await saveBlob((HOST.on ? pastaNome(ED.P.name) : fileSafe(ED.P.name)) + '.rune', blob, 'Projeto da Rune', '.rune', 'application/json')
   if (!r) return false
   if (r !== 'download') {
-    ED.handle = r
-    ED.disk = null
+    ED.handle = r.disk ? null : r
+    ED.disk = r.disk || null
     ED.pasta = null
   }
   markSaved(r === 'download' ? 'Projeto baixado como arquivo .rune.' : `“${ED.P.name}” salvo.`)
@@ -285,9 +311,19 @@ async function recarregarPasta () {
     toast(T('Não deu pra abrir') + ': ' + err.message, 'err', 5000)
   }
 }
+async function hostEscolherProjeto (pasta) {
+  const caminho = await hostDialogo(pasta
+    ? { tipo: 'pasta', titulo: T('Abrir pasta de projeto…') }
+    : { tipo: 'abrir', titulo: T('Abrir projeto…'), filtros: [{ nome: T('Projeto da Rune'), ext: ['.rune', '.json'] }] })
+  if (caminho === null) return false
+  if (caminho) await hostOpen(caminho, true)
+  return true
+}
 async function abrirPastaDialog () {
   if (!await guardDirty()) return
   try {
+    if (HOST.on && await hostEscolherProjeto(true)) return
+    if (!window.showDirectoryPicker) throw new Error(T('A escolha de pasta está indisponível.'))
     const dir = await window.showDirectoryPicker({ id: 'rune-projeto', mode: 'readwrite', startIn: 'documents' })
     await PASTA.abrirPasta(dir)
   } catch (err) {
@@ -296,6 +332,14 @@ async function abrirPastaDialog () {
 }
 async function openProjectDialog () {
   if (!await guardDirty()) return
+  if (HOST.on) {
+    try {
+      if (await hostEscolherProjeto(false)) return
+    } catch (err) {
+      toast(T('Não deu pra abrir') + ': ' + err.message, 'err', 5000)
+      return
+    }
+  }
   if (window.showOpenFilePicker && !ED.noPicker) {
     try {
       const [hd] = await window.showOpenFilePicker({ types: [{ description: 'Projeto da Rune', accept: { 'application/json': ['.rune', '.json'] } }] })

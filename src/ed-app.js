@@ -499,7 +499,7 @@ function topMenu (name, btn) {
       { label: 'Novo jogo 2D', icon: 'new', act: () => newProject('2d') },
       { label: 'Novo jogo 3D', icon: 'cube', act: () => newProject('3d') },
       { label: 'Abrir projeto…', icon: 'folder', kbd: 'Ctrl+O', act: () => openProjectDialog() },
-      window.showDirectoryPicker ? { label: 'Abrir pasta de projeto…', sub: 'A pasta com o .rune, recursos/, cenas/ e codigo/', icon: 'folder', act: () => abrirPastaDialog() } : null,
+      (HOST.on || window.showDirectoryPicker) ? { label: 'Abrir pasta de projeto…', sub: 'A pasta com o .rune, recursos/, cenas/ e codigo/', icon: 'folder', act: () => abrirPastaDialog() } : null,
       ED.pasta ? { label: 'Recarregar da pasta', sub: 'Pega o que mudou nos arquivos fora da Rune', icon: 'undo', act: () => recarregarPasta() } : null,
       { label: 'Importar projeto HTML…', sub: 'Traz um jogo ou app feito em HTML, CSS e JS', icon: 'import', act: () => IMPORT.start() },
       '-',
@@ -1133,7 +1133,8 @@ const START = {
     const acts = h('div', { class: 'st-acts' })
     acts.append(card('new', 'Novo jogo 2D', 'Plataforma, puzzle, cartas, pixel art…', () => newProject('2d'), !auto))
     acts.append(card('cube', 'Novo jogo 3D', 'Luzes, fogo, partículas e modelos', () => newProject('3d')))
-    acts.append(card('folder', 'Abrir projeto', 'Um arquivo .rune ou a pasta de um projeto', () => openProjectDialog()))
+    acts.append(card('folder', 'Abrir projeto', HOST.on ? T('Um arquivo .rune') : 'Um arquivo .rune ou a pasta de um projeto', () => openProjectDialog()))
+    if (HOST.on) acts.append(card('folder', T('Abrir pasta de projeto…'), T('A pasta com o .rune, recursos/, cenas/ e codigo/'), () => abrirPastaDialog()))
     acts.append(card('import', 'Importar HTML', 'Um jogo ou app feito em HTML, CSS e JS', () => IMPORT.start()))
     const head = h('div', { class: 'st-head' },
       h('h1', null, 'Rune ', h('span', null, 'Engine'), h('span', { class: 'st-ver' }, 'v' + R.VERSION)),

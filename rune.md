@@ -278,6 +278,13 @@ Próximos passos: (2) **ganhar do original**: luz de verdade da Rune (luminária
 
 Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frente primeiro), (2) comparar as 4 vistas com o original, (3) se ganhar, opção no menu de gráficos e câmera da Rune presa no `Cam3D`, (4) criaturas como componentes ligados a `NIGHT_CONFIGS`/`MODS_DEFAULT`.
 
+## Fluxo de arquivos do launcher (1.31.0)
+
+- A rota `POST /rune/dialogo` exige `X-Rune` e devolve `{caminho}`. Caminho vazio indica cancelamento. O código 501 permite usar o seletor do navegador.
+- Escolher uma pasta para abrir resolve o manifesto `rune-pasta`. Para salvar como pasta, o Go cria uma subpasta única e registra a raiz para `PastaHost`. Só `recursos/`, `cenas/` e `codigo/` são acessíveis a partir da raiz, além do manifesto selecionado.
+- Windows usa os diálogos COM no modo STA. Linux procura Zenity e KDialog. `RUNE_TESTE_DIALOGO` permite testar o fluxo de arquivo com o launcher em Chromium headless.
+- Rode `python3 build.py --portatil` e `node testes/rodar.js dialogos` no Linux para verificar abrir, salvar como e Ctrl+S.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
