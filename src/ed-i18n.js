@@ -1,4 +1,9 @@
-const EN_TXT = `Atrai o cardume até a comida em X, Y e Z durante alguns segundos. Ative Seguir comida no componente Cardume.	Attracts the school to food at X, Y and Z for a few seconds. Enable Follow food on the School component.
+const EN_TXT = `Raios de luz	Light shafts
+Cor dos raios	Shaft color
+Densidade dos raios	Shaft density
+Decaimento dos raios	Shaft decay
+Raios só com neblina	Shafts only in fog
+Atrai o cardume até a comida em X, Y e Z durante alguns segundos. Ative Seguir comida no componente Cardume.	Attracts the school to food at X, Y and Z for a few seconds. Enable Follow food on the School component.
 Profundidade máxima	Maximum depth
 Fugir do jogador	Flee from player
 Distância para fugir	Flee distance

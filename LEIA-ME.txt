@@ -1,10 +1,15 @@
-RUNE ENGINE 1.32.2
+RUNE ENGINE 1.32.3
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.3
+- O componente Luz ganhou Raios de luz para sol, lâmpadas e holofotes.
+  Ajuste cor, intensidade, decaimento e densidade. A opção Raios só com
+  neblina ativa o efeito quando a cena tiver neblina.
 
 NOVO NA 1.32.2
 - Modelos OBJ e GLB grandes e colisores pesados de malha são processados
