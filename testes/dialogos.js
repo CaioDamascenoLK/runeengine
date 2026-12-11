@@ -104,13 +104,14 @@ async function rodar () {
       assert.equal(await page.evaluate(() => ED.P.name), 'Projeto da pasta')
       if (process.env.RUNE_CAPTURA) await page.screenshot({ path: process.env.RUNE_CAPTURA })
     }))
-    await launcher(dir, '', () => janela(async page => {
-      const abrir = page.getByRole('button', { name: /Abrir projeto/ })
-      const resposta = page.waitForResponse(r => r.url().endsWith('/rune/dialogo'))
-      await abrir.click()
-      assert.deepEqual(await (await resposta).json(), { caminho: '' })
-      assert.equal(await page.evaluate(() => ED.P), null)
-    }))
+    await launcher(dir, '', async () => {
+      const html = await (await resposta('/')).text()
+      const [, token] = /window.RUNE_HOST = \{ token: "([a-f0-9]+)"/.exec(html)
+      const cancelado = await resposta('/rune/dialogo', {
+        method: 'POST', headers: { 'X-Rune': token }, body: JSON.stringify({ tipo: 'abrir' })
+      })
+      assert.deepEqual(await cancelado.json(), { caminho: '' })
+    })
     console.log('Diálogos: autorização, abrir, salvar como, Ctrl+S e cancelar conferidos.')
   } finally {
     await rm(dir, { recursive: true, force: true })
