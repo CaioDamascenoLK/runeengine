@@ -348,7 +348,8 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 
 - `r3d-gpu.js` tem o passe de malhas opacas por instância, luz pontual e
   direcional e um mapa de sombras solar. Usa as malhas e matrizes do
-  renderizador atual, com uma apresentação no canvas WebGL existente.
+  renderizador atual. A apresentação inicial envia um quadro concluído ao
+  canvas WebGL por cópia de pixels, com custo que entra no benchmark.
 - `R3D.opc.backend` seleciona Automático, WebGPU ou WebGL2. A decisão é por
   quadro. Textura, transparência, água, PBR, pós-processamento e ferramentas
   que dependem do desenho WebGL usam a reserva.

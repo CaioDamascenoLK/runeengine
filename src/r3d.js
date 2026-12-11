@@ -4691,7 +4691,7 @@ void main() {
         this.gpuFalhou = true
         this.gpu?.liberar()
         this.gpu = null
-        console.warn('Rune WebGPU: ' + err.message)
+        console.warn('Rune WebGPU:', err, err.stack)
         return false
       }
     }

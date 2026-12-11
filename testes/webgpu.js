@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function rodar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -14,6 +14,8 @@ async function rodar () {
     }))
     await page.goto('http://127.0.0.1/rune-teste')
     const r = await page.evaluate(async () => {
+      const adapter = await navigator.gpu?.requestAdapter()
+      const estado = adapter ? await RUNE_WEBGPU.iniciar() : null
       const cv = document.createElement('canvas')
       cv.width = 240
       cv.height = 160
@@ -35,8 +37,6 @@ async function rodar () {
         return v
       }
       const erros = []
-      const adapter = await navigator.gpu?.requestAdapter()
-      const estado = adapter ? await RUNE_WEBGPU.iniciar() : null
       R.R3D.opc.backend = 'webgl2'
       r.render(o)
       const gl = pixels()
@@ -47,7 +47,12 @@ async function rodar () {
         return { adapter: !!adapter, backend: r.backend }
       }
       estado.device.addEventListener('uncapturederror', ev => erros.push(ev.error.message))
-      r.render(o)
+      const renderGPU = async op => {
+        r.render(op)
+        await r.gpu?.pendente
+        r.render(op)
+      }
+      await renderGPU(o)
       const gpuBackend = r.backend
       const gpu = pixels()
       const gpuPng = cv.toDataURL()
@@ -64,16 +69,17 @@ async function rodar () {
       const sol = { id: 'sol', x: 1, y: 3, z: 2, rx: -65, ry: 30, c: { light: { tipo: 'sol', color: '#fff8eb', power: 1, sombra: true } } }
       const s = { ...o, ents: [piso, ...a, sol], scene: { ...o.scene, sun: { power: 0 } } }
       a[0].c.mesh.sombra = true
-      r.render(s)
+      await renderGPU(s)
       const comSombra = pixels()
       a[0].c.mesh.sombra = false
-      r.render(s)
+      await r.gpu?.pendente
+      await renderGPU(s)
       const semSombra = pixels()
       const sombra = comSombra.reduce((n, p, i) => n + (p + 12 < semSombra[i] ? 1 : 0), 0)
       o.ents[0].c.mesh.alpha = 0.5
       r.render(o)
       const fallback = r.backend
-      await estado.device.queue.onSubmittedWorkDone()
+      await r.gpu?.pendente
       r.liberar()
       const medidas = await BENCH.medirOpacos()
       return { medidas, adapter: true, gpuBackend, fallback, lotes, diff: diff / (cv.width * cv.height * 3), mudou, sombra, erros, glPng, gpuPng }
