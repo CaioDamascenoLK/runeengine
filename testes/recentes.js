@@ -2,7 +2,6 @@ const assert = require('node:assert/strict')
 const { mkdtemp, rename, rm } = require('node:fs/promises')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
-const { chromium } = require('playwright')
 const { launcher, janela, resposta } = require('./dialogos')
 
 async function rodar () {
@@ -10,16 +9,15 @@ async function rodar () {
   assert.equal(await resposta('/rune/ping').catch(() => null), null, 'Feche o launcher que já está na porta 47821')
   const dir = await mkdtemp(path.join(tmpdir(), 'rune-recentes-'))
   const arquivo = path.join(dir, 'Primeiro.rune')
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   try {
-    await launcher(dir, arquivo, () => janela(browser, async page => {
+    await launcher(dir, arquivo, () => janela(async page => {
       await page.getByRole('button', { name: /Novo jogo 2D/ }).click()
       await page.keyboard.press('Control+s')
       const registro = page.waitForResponse(r => r.url().endsWith('/recentes/registrar'))
       await page.locator('.salvar-jeitos .jeito').filter({ hasText: 'Arquivo único .rune' }).click()
       assert.equal((await registro).status(), 204)
     }))
-    await launcher(dir, '', () => janela(browser, async page => {
+    await launcher(dir, '', () => janela(async page => {
       const sec = page.locator('.st-recente-sec')
       const toggle = sec.getByRole('checkbox', { name: 'Abrir o último projeto ao iniciar' })
       assert.equal(await toggle.isChecked(), false)
@@ -49,7 +47,6 @@ async function rodar () {
     }))
     console.log('Recentes: registro, persistência, reabrir, arquivo ausente e remoção conferidos.')
   } finally {
-    await browser.close()
     await rm(dir, { recursive: true, force: true })
   }
 }
