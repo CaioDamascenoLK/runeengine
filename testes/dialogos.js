@@ -32,7 +32,7 @@ async function launcher (dir, escolha, teste) {
   }
 }
 
-async function janela (teste) {
+async function janela (teste, preparar) {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1300, height: 800 } })
   try {
@@ -40,7 +40,9 @@ async function janela (teste) {
       window.showOpenFilePicker = undefined
       window.showSaveFilePicker = undefined
       window.showDirectoryPicker = undefined
+      localStorage.setItem('rune.procurar-atualizacoes', 'false')
     })
+    if (preparar) await preparar(page)
     await page.goto(base)
     await page.waitForSelector('#start.on')
     await teste(page)
