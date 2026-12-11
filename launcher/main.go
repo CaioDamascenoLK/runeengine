@@ -252,6 +252,7 @@ func tokenOK(r *http.Request) bool {
 func rotas() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("/rune/dialogo", rotaDialogo)
+	m.HandleFunc("/rune/backup", rotaBackup)
 	m.HandleFunc("/rune/recentes", rotaRecentes)
 	m.HandleFunc("/rune/recentes/abrir", rotaRecentes)
 	m.HandleFunc("/rune/recentes/tirar", rotaRecentes)

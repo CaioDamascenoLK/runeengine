@@ -293,6 +293,15 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - A preferência pra reabrir fica em `LS.get('reabrir-ultimo', false)`.
   Arquivos abertos pelo sistema têm prioridade sobre essa preferência.
 
+## Backups no launcher (1.31.2)
+
+- O editor envia o projeto com mudanças pendentes a cada dois minutos.
+  O Go guarda até cinco cópias por ID em `UserConfigDir/RuneEngine/backups`.
+- A oferta de recuperação usa a data de modificação do arquivo ou manifesto.
+  Gravar uma mudança só em cenas ou recursos também atualiza o manifesto no disco.
+- Restaurar a cópia mantém o local original quando o projeto em edição tem o
+  mesmo ID e deixa as mudanças pendentes até o usuário salvar.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

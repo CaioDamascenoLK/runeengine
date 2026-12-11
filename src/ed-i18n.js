@@ -1,4 +1,11 @@
-const EN_TXT = `Recentes	Recent projects
+const EN_TXT = `Backup recuperado. Salve o projeto para guardar as mudanças.	Backup restored. Save the project to keep the changes.
+Recuperar as mudanças de {hora}?	Restore the changes from {hora}?
+Há um backup mais novo que o projeto salvo.	A backup is newer than the saved project.
+Recuperar	Restore
+Backups automáticos…	Automatic backups…
+Escolha um backup pra restaurar.	Choose a backup to restore.
+Nenhum backup encontrado.	No backups found.
+Recentes	Recent projects
 Abrir o último projeto ao iniciar	Open the last project at startup
 Tirar dos recentes	Remove from recent projects
 Arquivo não encontrado	File not found
