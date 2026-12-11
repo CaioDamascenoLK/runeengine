@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.1'
+  const VERSION = '1.32.2'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -223,27 +223,35 @@ const Rune = (() => {
     const P = colPronto(e, assets)
     if (!P || !P.falta) return P
     const M = caixaRotacionada(e) ? matrizCaixaCol(e, assets) : matrizEntCol(e)
-    const it = colBuild(P.src, M, P.key)
+    return colGuarda(e, P.src, colisorPronto(P.src, M, P.key))
+  }
+  function colisorPronto (src, M, key) {
+    const it = colBuild(src, M, key)
     let r = it.next()
     while (!r.done) r = it.next()
-    return colGuarda(e, P.src, r.value)
+    return r.value
   }
   async function meshColliderAsync (e, assets, prog) {
     const P = colPronto(e, assets)
     if (!P || !P.falta) return P
     const M = caixaRotacionada(e) ? matrizCaixaCol(e, assets) : matrizEntCol(e)
-    const it = colBuild(P.src, M, P.key)
-    let r = it.next()
-    let t0 = performance.now()
-    while (!r.done) {
-      if (performance.now() - t0 > 24) {
-        if (prog) prog(r.value || 0)
-        await new Promise(ok => setTimeout(ok, 0))
-        t0 = performance.now()
+    const fallback = async () => {
+      const it = colBuild(P.src, M, P.key)
+      let r = it.next()
+      let t0 = performance.now()
+      while (!r.done) {
+        if (performance.now() - t0 > 24) {
+          if (prog) prog(r.value || 0)
+          await new Promise(ok => setTimeout(ok, 0))
+          t0 = performance.now()
+        }
+        r = it.next()
       }
-      r = it.next()
+      return r.value
     }
-    return colGuarda(e, P.src, r.value)
+    const dados = await RUNE_TAREFAS.executar('colisor', [P.src, M, P.key], fallback)
+    if (prog) prog(1)
+    return colGuarda(e, P.src, dados)
   }
   function * colBuild (src, M, key) {
     const all = Math.floor(src.length / 9)
@@ -4190,9 +4198,9 @@ function aoClicar (e) {
             if (!r.ok) throw new Error(r.statusText)
             dados = new Uint8Array(await r.arrayBuffer())
           }
-          this.model[a.id] = R3D.parseGLB(dados, a.ajuste || null)
+          this.model[a.id] = await RUNE_TAREFAS.modelo('glb', dados, a.ajuste || null)
         }
-        else if (a.type === 'model') this.model[a.id] = R3D.parseOBJ(a.src, a.ajuste ? Object.assign({ real: true }, a.ajuste) : null)
+        else if (a.type === 'model') this.model[a.id] = await RUNE_TAREFAS.modelo('obj', a.src, a.ajuste ? Object.assign({ real: true }, a.ajuste) : null)
       } catch (err) {
         console.warn('Rune: não deu pra carregar', a.name, err)
       }
@@ -11869,5 +11877,5 @@ function aoClicar (e) {
     await g.start()
   }
 
-  return { PLANOS, planoIdx, H2, H3, hierPassa, hierDesc, hierCiclo, hierRelativos, hierCopia, TIPO, lerCampos, compSource, trechoCampos, HUD_ANC, HUD_TIPOS, hudItemNovo, hudDraw, pixelDesenha, pixelLargura, hudVars, hudFmt, hudCond, hudVal, clothCols, meshCollider, meshColliderAsync, isMeshCol, hitForma, cloth3Init, cloth3Mesh, cloth3Step, clothEnt, LIQS, LIQ_OPTS, liqState, liqStep, liqDraw2D, softInit, softSig, softStep, softDraw, uiCss, bindImgs, PARTS, PART_OPTS, partState, partStep, partLook, partDraw2D, seguirMat, seguirRaiz, planoNoQuad, chuvaState, chuvaStep, chuvaDesenha, chuvaClarao, PEIXE_GEO, cardumeState, cardumeMeio, cardumeStep, cardumeExtras, aguaOp, sprite3dExtras, navGrade, navAchar, navPes, navObstaculo, chuvaOp, chuvaChao, hexRgb, CLIMA_TEMPOS, climaState, climaStep, climaOp, climaHoraTxt, geraRnd, geraFachada, geraPiso, geraPedraGeo, geraRodar, FILTROS, FILTRO_CAMPOS, filtroBase, filtroParams, FiltroGL, vigiaState, vigiaNome, vigiaPan, vigiaCam, vigiaVe, vigiaFiltro, rondaRota, rondaTabela, rondaNivelDe, rondaBloqueado, rondaState, light2D, flick, seedOf, hitBox, crispOf, inlineFix, COMPAT, scopeNames, normPath, PAD, PADS, TIMERS, scriptSource, nodeSource, srcKey, modBody, webfonts, UI_CSS, HOOKS, MOD_HOOKS, pivot2D, keyOf, fillText, VERSION, COMP, COMP_ORDER, NODES, CATS, KEYS, CMP, PROPS, FONTS, EASE_N, DEFAULT_SCRIPT, newComp, newEntity, newScene, newProject, Assets, Game, R3D, drawEnt2D, vis2D, clone, uid, toStr, keyLabel, normKey, compileGraph, boot, clamp, lerp }
+  return { PLANOS, planoIdx, H2, H3, hierPassa, hierDesc, hierCiclo, hierRelativos, hierCopia, TIPO, lerCampos, compSource, trechoCampos, HUD_ANC, HUD_TIPOS, hudItemNovo, hudDraw, pixelDesenha, pixelLargura, hudVars, hudFmt, hudCond, hudVal, clothCols, meshCollider, meshColliderAsync, colisorPronto, isMeshCol, hitForma, cloth3Init, cloth3Mesh, cloth3Step, clothEnt, LIQS, LIQ_OPTS, liqState, liqStep, liqDraw2D, softInit, softSig, softStep, softDraw, uiCss, bindImgs, PARTS, PART_OPTS, partState, partStep, partLook, partDraw2D, seguirMat, seguirRaiz, planoNoQuad, chuvaState, chuvaStep, chuvaDesenha, chuvaClarao, PEIXE_GEO, cardumeState, cardumeMeio, cardumeStep, cardumeExtras, aguaOp, sprite3dExtras, navGrade, navAchar, navPes, navObstaculo, chuvaOp, chuvaChao, hexRgb, CLIMA_TEMPOS, climaState, climaStep, climaOp, climaHoraTxt, geraRnd, geraFachada, geraPiso, geraPedraGeo, geraRodar, FILTROS, FILTRO_CAMPOS, filtroBase, filtroParams, FiltroGL, vigiaState, vigiaNome, vigiaPan, vigiaCam, vigiaVe, vigiaFiltro, rondaRota, rondaTabela, rondaNivelDe, rondaBloqueado, rondaState, light2D, flick, seedOf, hitBox, crispOf, inlineFix, COMPAT, scopeNames, normPath, PAD, PADS, TIMERS, scriptSource, nodeSource, srcKey, modBody, webfonts, UI_CSS, HOOKS, MOD_HOOKS, pivot2D, keyOf, fillText, VERSION, COMP, COMP_ORDER, NODES, CATS, KEYS, CMP, PROPS, FONTS, EASE_N, DEFAULT_SCRIPT, newComp, newEntity, newScene, newProject, Assets, Game, R3D, drawEnt2D, vis2D, clone, uid, toStr, keyLabel, normKey, compileGraph, boot, clamp, lerp }
 })()

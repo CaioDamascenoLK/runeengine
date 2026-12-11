@@ -1125,7 +1125,7 @@ const MODELO = {
     for (const b of json.buffers || []) if (b.uri && ext.has(b.uri)) bufData.set(b.uri, new Uint8Array(await ext.get(b.uri).arrayBuffer()))
     const bufs = GLx.buffers(json, src.bin, uri => bufData.get(uri))
     const packed = this.repack(json, bufs)
-    const g0 = R.R3D.parseGLB(packed, null)
+    const g0 = await RUNE_TAREFAS.modelo('glb', packed, null)
     const nomes = R.R3D.matNames(json)
     const fonte = t => {
       const tx = t && json.textures ? json.textures[t.index] : null
