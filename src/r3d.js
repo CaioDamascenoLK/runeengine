@@ -985,6 +985,7 @@ uniform float uTS;
 uniform vec2 uRep;
 uniform float uRot;
 uniform vec4 uBal;
+uniform vec2 uPeixe;
 varying vec3 vN;
 varying vec3 vW;
 varying vec2 vU;
@@ -1004,7 +1005,10 @@ void main() {
     oo = aIC.w * uO;
     vIC = aIC.rgb;
   }
-  vec4 w = Mm * vec4(aP, 1.0);
+  vec3 pos = aP;
+  float cauda = clamp(pos.z + 0.08, 0.0, 0.6);
+  pos.x += sin(uPeixe.y * 11.0 + dot(Mm[3].xz, vec2(1.7, 2.1)) - pos.z * 8.0) * cauda * cauda * uPeixe.x;
+  vec4 w = Mm * vec4(pos, 1.0);
   vec3 sn = normalize(mat3(Mm) * aS);
   w.xyz += sn * oo;
   if (uBal.x > 0.0) {
@@ -3602,7 +3606,7 @@ void main() {
           this.inst.dados = new Float32Array(20 * 256)
         }
       }
-      for (const u of ['uM', 'uV', 'uP', 'uO', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uRetro', 'uAfim']) this.loc[u] = gl.getUniformLocation(this.prog, u)
+      for (const u of ['uM', 'uV', 'uP', 'uO', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uPeixe', 'uRetro', 'uAfim']) this.loc[u] = gl.getUniformLocation(this.prog, u)
       this.lloc = { aP: gl.getAttribLocation(this.lprog, 'aP'), uV: gl.getUniformLocation(this.lprog, 'uV'), uP: gl.getUniformLocation(this.lprog, 'uP'), uC: gl.getUniformLocation(this.lprog, 'uC') }
       this.lloc.aA = gl.getAttribLocation(this.lprog, 'aA')
       this.lloc.uChuva = gl.getUniformLocation(this.lprog, 'uChuva')
@@ -5583,7 +5587,7 @@ void main() {
       }
       const usaTex = m.tex && o.assets && o.assets.img[m.tex]
       const sc = usaTex ? [e.sx, e.sy, e.sz].map(v => Math.round(Math.abs(v === undefined ? 1 : v) * 1000)).join(',') : ''
-      return [m.shape, usaTex ? m.tex : '', m.texModo || '', m.texTam || '', m.tile || '', m.texGiro ? 1 : 0, m.texAlfa || '', m.relevo || 0, m.estilo || (m.toon === false ? 's' : 'c'), m.metal || 0, m.rugoso === undefined ? '' : m.rugoso, m.glow || 0, m.molha === false ? 0 : 1, m.balanco || 0, m.semLuz ? 1 : 0, (m.outline || 0) > 0 ? 1 : 0, m.brilhoNoite ? 1 : 0, m.plano ? 1 : 0, m.quadro || 0, m.nitido ? 1 : 0, m.texAlfa === 'luz' ? m.luzCor || '' : '', sc].join('|')
+      return [m.shape, usaTex ? m.tex : '', m.texModo || '', m.texTam || '', m.tile || '', m.texGiro ? 1 : 0, m.texAlfa || '', m.relevo || 0, m.estilo || (m.toon === false ? 's' : 'c'), m.metal || 0, m.rugoso === undefined ? '' : m.rugoso, m.glow || 0, m.molha === false ? 0 : 1, m.balanco || 0, m.ondulaPeixe ? 1 : 0, m.semLuz ? 1 : 0, (m.outline || 0) > 0 ? 1 : 0, m.brilhoNoite ? 1 : 0, m.plano ? 1 : 0, m.quadro || 0, m.nitido ? 1 : 0, m.texAlfa === 'luz' ? m.luzCor || '' : '', sc].join('|')
     }
     dadosInst (arr) {
       const I = this.inst
@@ -6021,6 +6025,7 @@ void main() {
       gl.uniform1f(L.uGlow, (m.glow || 0) * (m.brilhoNoite ? (o.noite === undefined ? 1 : o.noite) : 1))
       if (L.uMolhaObj) gl.uniform1f(L.uMolhaObj, m.molha === false || (Number(m.glow) || 0) > 0.6 || m.naCamera ? 0 : 1)
       if (L.uBal) gl.uniform4f(L.uBal, Number(m.balanco) || 0, this.tAgua || 0, -0.5, 1)
+      if (L.uPeixe) gl.uniform2f(L.uPeixe, m.ondulaPeixe ? 0.55 : 0, this.tAgua || 0)
       gl.uniform1f(L.uSemLuz, m.semLuz ? 1 : 0)
       gl.uniform1f(L.uAlpha, m.alpha === undefined ? 1 : m.alpha)
       if (L.uPlano) gl.uniform1f(L.uPlano, m.plano ? 1 : 0)

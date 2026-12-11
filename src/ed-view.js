@@ -63,7 +63,7 @@ const VIEW = {
         const three = sc.mode === '3d'
         for (const e of sc.ents) if (e.c.particles && e.active !== false) R.partStep(e, this.pst(e), dt, three, t / 1000)
         for (const e of sc.ents) if (e.c.chuva && e.active !== false) R.chuvaStep(this.chuvaG(), e, this.chs(e), dt)
-        for (const e of sc.ents) if (e.c.cardume && e.active !== false) R.cardumeStep(e, this.cds(e), dt)
+        for (const e of sc.ents) if (e.c.cardume && e.active !== false) R.cardumeStep(e, this.cds(e), dt, R.cardumeMeio(e, sc.ents, ED.A))
         if (sc.mode === '3d') {
           for (const e of sc.ents) {
             if (!e.c.clima || e.active === false) continue
@@ -1694,7 +1694,7 @@ const VIEW = {
     if (!st) {
       st = R.cardumeState()
       this.cdm.set(e, st)
-      R.cardumeStep(e, st, 0)
+      R.cardumeStep(e, st, 0, R.cardumeMeio(e, scene().ents, ED.A))
     }
     return st
   },

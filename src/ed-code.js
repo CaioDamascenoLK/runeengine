@@ -69,6 +69,7 @@ const API = [
     ['rune.vistoNaCamera(obj, "Cam 1")', 'true se o objeto está dentro do quadro da câmera (sem o nome, usa a que está na tela). Bom pra monstro que só anda quando ninguém está olhando.'],
     ['Textura viva "cam:Cam 1"', 'Num objeto 3D (Malha > Textura viva), mostra o vídeo da câmera, tipo um monitor. No HUD: Imagem > Vídeo ao vivo.'],
     ['rune.chuva(true, { intensidade: 0.8, vento: 12 })', 'Liga (ou desliga, com false) a chuva da cena. Se não tiver nenhum objeto Chuva, cria uma chuva na tela. As opções são os campos do componente Chuva.'],
+    ['rune.alimentarCardume("Carpas", 1, -0.4, 2, 5)', 'Atrai o cardume até a comida em X, Y e Z durante alguns segundos. Ative Seguir comida no componente Cardume.'],
     ['rune.relampago(1)', 'Faz um relâmpago agora em todas as chuvas da cena (0 a 1 é a força). Dispara o evento "relampago".'],
     ['rune.clarao()', 'Quanto o relâmpago está clareando agora (0 a 1). Bom pra acender uma luz junto.'],
     ['rune.texturaHTML("nome", "#painel", { fps: 10, escala: 1 })', 'Desenha um elemento HTML da página numa textura viva, várias vezes por segundo (com os estilos e animações do momento). Ponha "nome" em Textura viva. Devolve um controle: .pausada = true para. Com { margem: 20 } a cópia pega também o brilho e a sombra que vazam pra fora do elemento.'],

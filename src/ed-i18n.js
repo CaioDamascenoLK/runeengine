@@ -1,4 +1,10 @@
-const EN_TXT = `Malhas opacas	Opaque meshes
+const EN_TXT = `Atrai o cardume até a comida em X, Y e Z durante alguns segundos. Ative Seguir comida no componente Cardume.	Attracts the school to food at X, Y and Z for a few seconds. Enable Follow food on the School component.
+Profundidade máxima	Maximum depth
+Fugir do jogador	Flee from player
+Distância para fugir	Flee distance
+Seguir comida	Follow food
+Ondular o corpo	Undulate body
+Malhas opacas	Opaque meshes
 Indisponível	Unavailable
 Renderizador 3D…	3D renderer…
 WebGPU é experimental. Cenas com recursos avançados continuam usando WebGL2.	WebGPU is experimental. Scenes with advanced features still use WebGL2.

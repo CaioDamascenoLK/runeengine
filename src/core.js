@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.0'
+  const VERSION = '1.32.1'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -1819,9 +1819,9 @@ const Rune = (() => {
     ver: 1
   }
   function cardumeState () {
-    return { peixes: [], t: 0, ext: [] }
+    return { peixes: [], t: 0, ext: [], susto: null, comida: null }
   }
-  function cardumeStep (e, st, dt) {
+  function cardumeStep (e, st, dt, meio) {
     const c = e.c.cardume
     if (!c) return
     st.t += dt
@@ -1829,7 +1829,11 @@ const Rune = (() => {
     const R = Math.max(0.5, Number(c.raio) || 6)
     const V = Math.max(0.05, Number(c.velocidade) || 1.4)
     const cx = e.x || 0
-    const cy = e.y || 0
+    const nivel = meio && meio.nivel
+    const temAgua = Number.isFinite(nivel)
+    const fundo = temAgua ? nivel - Math.max(0.4, Number(c.profundidade) || R * 0.55) : -Infinity
+    const teto = temAgua ? nivel - Math.max(0.08, (Number(c.tamanho) || 0.35) * 0.29) : Infinity
+    const cy = clamp(e.y || 0, fundo + 0.1, teto - 0.1)
     const cz = e.z || 0
     const P = st.peixes
     while (P.length < n) {
@@ -1839,12 +1843,27 @@ const Rune = (() => {
     }
     if (P.length > n) P.length = n
     if (c.on === false || !dt) return
+    if (st.susto && st.susto.ate <= st.t) st.susto = null
+    if (st.comida && st.comida.ate <= st.t) st.comida = null
+    const alarme = st.susto || (meio && meio.jogador)
+    const comida = c.seguirComida && st.comida
+    const fuga = c.fugir !== false ? Math.max(0, Number(c.distanciaFuga ?? 3)) : 0
+    const obstaculos = meio && meio.obstaculos ? meio.obstaculos : []
+    const passos = []
     const t = st.t
     const w = 0.13 * V / Math.max(1, R * 0.3)
     const ax = cx + Math.cos(t * w) * R * 0.55
     const ay = cy + Math.sin(t * w * 1.7) * R * 0.12
     const az = cz + Math.sin(t * w) * R * 0.55
     const viz = Math.max(0.8, R * 0.25)
+    const cel = p => [Math.floor(p.x / viz), Math.floor(p.y / viz), Math.floor(p.z / viz)]
+    const grade = new Map()
+    for (const p of P) {
+      const k = cel(p).join(',')
+      const grupo = grade.get(k)
+      if (grupo) grupo.push(p)
+      else grade.set(k, [p])
+    }
     const sep = Math.max(0.25, (Number(c.tamanho) || 0.35) * 1.4)
     for (const p of P) {
       let sx = 0
@@ -1857,7 +1876,13 @@ const Rune = (() => {
       let my = 0
       let mz = 0
       let k = 0
-      for (const q of P) {
+      const [gx, gy, gz] = cel(p)
+      const vizinhos = []
+      for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) {
+        const grupo = grade.get([gx + x, gy + y, gz + z].join(','))
+        if (grupo) vizinhos.push(...grupo)
+      }
+      for (const q of vizinhos) {
         if (q === p) continue
         const dx = q.x - p.x
         const dy = q.y - p.y
@@ -1887,24 +1912,91 @@ const Rune = (() => {
         fz += (mz / k - p.z) * 0.6 + (az2 / k - p.vz) * 0.9 + sz * 0.35
       }
       const dc = Math.hypot(p.x - cx, p.z - cz)
-      if (dc > R) {
-        fx += (cx - p.x) / dc * (dc - R) * 2
-        fz += (cz - p.z) / dc * (dc - R) * 2
+      const borda = R * 0.78
+      if (dc > borda) {
+        fx += (cx - p.x) / dc * (dc - borda) * 3
+        fz += (cz - p.z) / dc * (dc - borda) * 3
+      }
+      if (temAgua) fy += (clamp(p.y + p.vy * 0.7, fundo + 0.1, teto - 0.1) - p.y) * 2
+      let corre = false
+      if (alarme && fuga > 0) {
+        const dx = p.x - alarme.x
+        const dy = p.y - alarme.y
+        const dz = p.z - alarme.z
+        const d = Math.hypot(dx, dy, dz)
+        if (d < fuga) {
+          const kf = 8 * V * (1 - d / fuga) / Math.max(0.15, d)
+          fx += dx * kf
+          fy += dy * kf
+          fz += dz * kf
+          corre = true
+        }
+      }
+      if (comida && !corre) {
+        const dx = comida.x - p.x, dy = comida.y - p.y, dz = comida.z - p.z
+        const fc = 4 * V / Math.max(0.6, Math.hypot(dx, dy, dz))
+        fx += dx * fc
+        fy += dy * fc
+        fz += dz * fc
+      }
+      for (const b of obstaculos) {
+        const x = p.x + p.vx * 0.5, y = p.y + p.vy * 0.5, z = p.z + p.vz * 0.5
+        let dx = x - clamp(x, b.x[0], b.x[1]), dy = y - clamp(y, b.y[0], b.y[1]), dz = z - clamp(z, b.z[0], b.z[1])
+        if (dx === 0 && dy === 0 && dz === 0) {
+          const eixos = [[Math.min(x - b.x[0], b.x[1] - x), x < (b.x[0] + b.x[1]) * 0.5 ? -1 : 1],
+            [Math.min(y - b.y[0], b.y[1] - y), y < (b.y[0] + b.y[1]) * 0.5 ? -1 : 1],
+            [Math.min(z - b.z[0], b.z[1] - z), z < (b.z[0] + b.z[1]) * 0.5 ? -1 : 1]]
+          const perto = Math.min(...eixos.map(a => a[0]))
+          const eixo = eixos.findIndex(a => a[0] === perto)
+          dx = eixo === 0 ? eixos[0][1] * 0.1 : 0
+          dy = eixo === 1 ? eixos[1][1] * 0.1 : 0
+          dz = eixo === 2 ? eixos[2][1] * 0.1 : 0
+        }
+        const d = Math.hypot(dx, dy, dz)
+        if (d >= viz || d < 0.001) continue
+        const fo = 6 * V * (1 - d / viz) / d
+        fx += dx * fo
+        fy += dy * fo
+        fz += dz * fo
       }
       fy += Math.sin(t * 0.7 + p.fase) * 0.3
-      p.vx += fx * dt
-      p.vy += fy * dt
-      p.vz += fz * dt
-      p.vy *= Math.max(0, 1 - dt * 1.5)
-      const sp = Math.hypot(p.vx, p.vy, p.vz) || 1
-      const alvo = Math.min(V * 1.35, Math.max(V * 0.55, sp))
-      p.vx = p.vx / sp * alvo
-      p.vy = p.vy / sp * alvo
-      p.vz = p.vz / sp * alvo
-      p.x += p.vx * dt
-      p.y += p.vy * dt
-      p.z += p.vz * dt
+      let vx = p.vx + fx * dt
+      let vy = (p.vy + fy * dt) * Math.max(0, 1 - dt * 1.5)
+      let vz = p.vz + fz * dt
+      const sp = Math.hypot(vx, vy, vz) || 1
+      const cruzeiro = V * p.k * (1 + Math.sin(t * 1.1 + p.fase) * 0.1)
+      const alvo = Math.min(cruzeiro * (corre ? 2.4 : 1.35), Math.max(cruzeiro * 0.55, sp))
+      vx *= alvo / sp
+      vy *= alvo / sp
+      vz *= alvo / sp
+      let x = p.x + vx * dt
+      const y = clamp(p.y + vy * dt, fundo, teto)
+      let z = p.z + vz * dt
+      const dr = Math.hypot(x - cx, z - cz)
+      if (dr > R) {
+        const nx = (x - cx) / dr
+        const nz = (z - cz) / dr
+        const sai = Math.max(0, vx * nx + vz * nz)
+        x = cx + nx * R
+        z = cz + nz * R
+        vx -= nx * sai
+        vz -= nz * sai
+      }
+      if (temAgua && ((y === teto && vy > 0) || (y === fundo && vy < 0))) vy = 0
+      passos.push({ x, y, z, vx, vy, vz })
     }
+    P.forEach((p, i) => Object.assign(p, passos[i]))
+  }
+  function cardumeMeio (e, ents, assets) {
+    const vivos = ents.filter(a => a !== e && a.active !== false && a._alive !== false && !a.hide && a._L === e._L)
+    const nivel = vivos.find(a => a.c.agua && a.c.agua.on !== false)?.y
+    const jogador = vivos.find(a => a.c.fps)
+    const alcance = Math.max(0.5, Number(e.c.cardume.raio) || 6)
+    const obstaculos = vivos.filter(a => a !== jogador && a.solido && a.layer !== 'ui' &&
+      (!a.c.mesh || !['plane', 'terreno'].includes(a.c.mesh.shape))).map(a => hitBox(a, true, assets)).filter(b => b &&
+      (e.x || 0) >= b.x[0] - alcance && (e.x || 0) <= b.x[1] + alcance &&
+      (e.z || 0) >= b.z[0] - alcance && (e.z || 0) <= b.z[1] + alcance)
+    return { nivel, jogador, obstaculos }
   }
   function cardumeExtras (e, st) {
     const c = e.c.cardume
@@ -1924,6 +2016,7 @@ const Rune = (() => {
       m.glow = Number(c.brilho) || 0.12
       m.shape = c.modelo ? 'model' : 'editavel'
       m.model = c.modelo || ''
+      m.ondulaPeixe = !c.modelo && c.ondular !== false
       const sp = Math.hypot(p.vx, p.vz) || 0.001
       x.x = p.x
       x.y = p.y
@@ -3963,7 +4056,7 @@ function aoClicar (e) {
     sprite3d: { label: 'Sprite 3D', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['img', 'image', '', 'Imagem (os quadros de uma direção, depois da outra)'], ['altura', 'num', 2, 'Altura (unidades)'], ['direcoes', 'select', '1', 'Direções', [['1', 'Uma (igual de todo lado)'], ['4', '4 (frente, direita, costas, esquerda)'], ['8', '8 (de 45 em 45 graus)']]], ['fps', 'num', 8, 'Quadros por segundo'], ['play', 'bool', true, 'Animar'], ['quadro', 'int', 0, 'Quadro (quando não anima)'], ['encarar', 'select', 'girar', 'Encarar a câmera', [['girar', 'Girando em pé (personagem)'], ['tudo', 'Inclinando junto (partícula, item)'], ['nao', 'Não (placa fixa)']]], ['pivo', 'select', 'pes', 'Apoio', [['pes', 'Pés no chão'], ['centro', 'Centro']]], ['luz', 'select', 'cena', 'Luz', [['cena', 'Recebe a luz da cena'], ['sem', 'Sem luz (sempre claro)']]], ['sombra', 'bool', true, 'Faz sombra'], ['nitido', 'bool', true, 'Pixel nítido (pixel art)'], ['alfa', 'select', 'recorte', 'Transparência', [['recorte', 'Recortar (pixel art)'], ['suave', 'Suave (bordas macias)']]], ['espelhar', 'bool', false, 'Espelhar'], ['cor', 'color', '#ffffff', 'Cor (tinta)'], ['brilho', 'range', 0, 'Brilho próprio', [0, 1, 0.05]]] },
     clima: { label: 'Clima e hora do dia', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['hora', 'range', 10, 'Hora do dia', [0, 24, 0.25]], ['duracao', 'num', 10, 'Um dia dura (minutos reais; 0 = hora parada)'], ['nascente', 'range', 90, 'Lado onde o sol nasce (graus)', [0, 360, 5]], ['altura', 'range', 62, 'Altura máxima do sol (graus)', [10, 90, 1]], ['tempo', 'select', 'limpo', 'Tempo agora', [['limpo', 'Limpo'], ['nuvens', 'Algumas nuvens'], ['nublado', 'Nublado'], ['chuva', 'Chuva'], ['tempestade', 'Tempestade (raios e trovões)'], ['neblina', 'Neblina']]], ['muda', 'bool', false, 'O tempo muda sozinho'], ['mudaCada', 'num', 3, 'Muda a cada (minutos, em média)'], ['permitidos', 'str', 'limpo, nuvens, nublado, chuva, tempestade, neblina', 'Tempos que podem aparecer'], ['transicao', 'num', 25, 'Transição de um tempo pro outro (segundos)'], ['vento', 'range', 0.3, 'Vento', [0, 1, 0.05]], ['ventoDir', 'range', 60, 'Direção do vento (graus)', [0, 360, 5]], ['rajadas', 'range', 0.4, 'Rajadas', [0, 1, 0.05]], ['nuvens', 'range', 1, 'Quantidade de nuvens', [0, 2, 0.05]], ['neblina', 'range', 1, 'Neblina', [0, 3, 0.05]], ['estrelas', 'bool', true, 'Estrelas e lua à noite'], ['luzNoite', 'range', 0.22, 'Luz da lua', [0, 1, 0.02]], ['chuva', 'bool', true, 'Chove quando o tempo pede (gotas, chão molhado e relâmpagos)'], ['raios', 'num', 7, 'Relâmpago a cada (segundos, na tempestade)'], ['trovao', 'audio', '', 'Som do trovão'], ['acende', 'range', 18.5, 'Luzes da cidade acendem às', [0, 24, 0.25]], ['apaga', 'range', 6, 'Luzes da cidade apagam às', [0, 24, 0.25]], ['aoAnoitecer', 'str', '', 'Evento ao anoitecer'], ['aoAmanhecer', 'str', '', 'Evento ao amanhecer']] },
     gerador: { label: 'Gerador', only: '3d', fields: [['tipo', 'select', 'cidade', 'O que gerar', [['cidade', 'Cidade (ruas, prédios, postes, árvores, carros)'], ['floresta', 'Floresta'], ['rochas', 'Pedras e rochas']]], ['semente', 'num', 1, 'Semente (mesmo número, mesmo resultado)'], ['quarteiroes', 'range', 5, 'Quarteirões por lado', [1, 12, 1]], ['quadra', 'num', 28, 'Tamanho do quarteirão'], ['rua', 'num', 10, 'Largura da rua'], ['alturaMin', 'num', 8, 'Altura mínima dos prédios'], ['alturaMax', 'num', 70, 'Altura máxima dos prédios'], ['centro', 'range', 0.7, 'Prédios mais altos no centro', [0, 1, 0.05]], ['densidade', 'range', 0.85, 'Lotes com prédio', [0.2, 1, 0.05]], ['parques', 'range', 0.12, 'Praças', [0, 0.5, 0.02]], ['estilo', 'select', 'mista', 'Estilo dos prédios', [['mista', 'Misturado'], ['moderna', 'Moderno (concreto e janelas)'], ['vidro', 'Escritórios de vidro'], ['tijolo', 'Antigo (tijolo)']]], ['janelasAcesas', 'range', 0.4, 'Janelas acesas à noite', [0, 1, 0.05]], ['postes', 'bool', true, 'Postes de luz'], ['arvores', 'bool', true, 'Árvores'], ['carros', 'bool', true, 'Carros estacionados'], ['solidos', 'bool', true, 'Sólidos (colisão)'], ['quantidade', 'num', 90, 'Quantidade'], ['raio', 'num', 40, 'Raio da área'], ['especie', 'select', 'mista', 'Árvores', [['mista', 'Misturadas'], ['pinheiro', 'Pinheiros'], ['folhosa', 'Copa redonda'], ['seca', 'Outono']]], ['tamMin', 'num', 0.8, 'Tamanho mínimo'], ['tamMax', 'num', 1.7, 'Tamanho máximo'], ['espaco', 'num', 3, 'Espaço mínimo entre um e outro'], ['pedras', 'bool', true, 'Pedras no meio da floresta'], ['achatar', 'range', 0.65, 'Achatar as pedras', [0.2, 1.2, 0.05]], ['cor', 'color', '#7d7870', 'Cor das pedras'], ['balanco', 'range', 0.14, 'Árvores balançam no vento', [0, 0.6, 0.02]]] },
-    cardume: { label: 'Cardume', only: '3d', fields: [['on', 'bool', true, 'Nadando'], ['quantidade', 'num', 30, 'Quantos'], ['raio', 'num', 6, 'Raio onde eles nadam'], ['velocidade', 'num', 1.4, 'Velocidade'], ['tamanho', 'num', 0.35, 'Tamanho'], ['cor1', 'color', '#ffb347', 'Cor 1'], ['cor2', 'color', '#7fd4ff', 'Cor 2'], ['brilho', 'range', 0.12, 'Brilho próprio', [0, 1, 0.02]], ['modelo', 'model', '', 'Modelo (vazio = peixe pronto)']] },
+    cardume: { label: 'Cardume', only: '3d', fields: [['on', 'bool', true, 'Nadando'], ['quantidade', 'num', 30, 'Quantos'], ['raio', 'num', 6, 'Raio onde eles nadam'], ['velocidade', 'num', 1.4, 'Velocidade'], ['tamanho', 'num', 0.35, 'Tamanho'], ['cor1', 'color', '#ffb347', 'Cor 1'], ['cor2', 'color', '#7fd4ff', 'Cor 2'], ['brilho', 'range', 0.12, 'Brilho próprio', [0, 1, 0.02]], ['modelo', 'model', '', 'Modelo (vazio = peixe pronto)'], ['profundidade', 'num', 3, 'Profundidade máxima'], ['fugir', 'bool', true, 'Fugir do jogador'], ['distanciaFuga', 'num', 3, 'Distância para fugir'], ['seguirComida', 'bool', false, 'Seguir comida'], ['ondular', 'bool', true, 'Ondular o corpo']] },
     filtroTela: { label: 'Filtro de tela', fields: [['on', 'bool', true, 'Ligado'], ['estilo', 'select', 'vhs', 'Estilo', [['vhs', 'Fita VHS'], ['crt', 'TV de tubo (CRT)'], ['camera', 'Câmera de segurança'], ['velho', 'Filme velho'], ['ps1', 'PS1 (pixels, 15 bits, vértice tremendo)'], ['8bit', '8 bits (poucas cores, pontilhado)'], ['gameboy', 'Game Boy (4 verdes)'], ['pixel', 'Pixelado'], ['personalizado', 'Personalizado']]], ['forca', 'range', 1, 'Força', [0, 1, 0.05]], ['curva', 'range', 0, 'Curvatura da tela', [0, 1.5, 0.05]], ['croma', 'range', 2.6, 'Cores separadas (px)', [0, 10, 0.1]], ['linhas', 'range', 0.22, 'Linhas', [0, 1, 0.01]], ['qtdLinhas', 'num', 0, 'Quantas linhas (0 = automático)'], ['mascara', 'range', 0, 'Grade de fósforo (RGB)', [0, 1, 0.05]], ['ruido', 'range', 0.12, 'Ruído', [0, 1, 0.01]], ['tremer', 'range', 0.6, 'Tremida e faixa de tracking', [0, 3, 0.05]], ['faixa', 'range', 0.6, 'Faixa clara rolando', [0, 2, 0.05]], ['borrao', 'range', 0.65, 'Cor borrada (VHS)', [0, 1, 0.05]], ['sat', 'range', 0.72, 'Cor (0 = preto e branco)', [0, 2, 0.05]], ['tom', 'color', '#fff3e6', 'Tom'], ['contraste', 'range', 1.06, 'Contraste', [0.5, 2, 0.01]], ['brilho', 'range', 1.06, 'Brilho da imagem', [0.3, 2.5, 0.01]], ['vinheta', 'range', 0.35, 'Cantos escuros', [0, 1, 0.05]], ['pisca', 'range', 0.2, 'Piscar', [0, 2, 0.05]], ['pixels', 'num', 0, 'Pixels (altura da imagem em pixels; 0 = normal)'], ['cores', 'num', 0, 'Tons por cor (0 = todos; 32 = PS1; 4 = 8 bits)'], ['paleta', 'select', 'livre', 'Paleta', [['livre', 'Livre'], ['gameboy', 'Game Boy (4 verdes)'], ['cinza', 'Tons de cinza'], ['ambar', 'Monitor âmbar']]], ['pontilhado', 'range', 0, 'Pontilhado (dithering)', [0, 1, 0.05]], ['vertice', 'range', 0, 'Vértices tremendo (PS1, 3D)', [0, 1, 0.05]], ['afim', 'range', 0, 'Textura deformando (PS1, 3D)', [0, 1, 0.05]]] },
     vigia: { label: 'Câmera de vigilância', fields: [['on', 'bool', true, 'Ligada'], ['nome', 'str', '', 'Nome da câmera (vazio usa o nome do objeto)'], ['fov', 'num', 60, 'Campo de visão'], ['largura', 'num', 320, 'Largura do vídeo (px)'], ['altura', 'num', 180, 'Altura do vídeo (px)'], ['fps', 'range', 12, 'Quadros por segundo', [1, 30, 1]], ['giro', 'range', 0, 'Giro automático (graus, 0 = parada)', [0, 180, 1]], ['giroTempo', 'num', 6, 'Tempo de cada ida do giro (segundos)'], ['estatica', 'range', 0.12, 'Estática', [0, 1, 0.01]], ['linhas', 'range', 0.3, 'Linhas de TV', [0, 1, 0.01]], ['tremer', 'range', 0.15, 'Imagem tremendo (VHS)', [0, 1, 0.01]], ['desbotar', 'range', 0.35, 'Cor desbotada', [0, 1, 0.01]], ['brilho', 'range', 1, 'Brilho da imagem', [0.3, 3, 0.05]], ['tom', 'color', '#ffffff', 'Tom da imagem (branco = sem tom)'], ['vinheta', 'range', 0.45, 'Cantos escuros', [0, 1, 0.01]], ['carimbo', 'bool', true, 'Mostrar nome, REC e relógio'], ['apagada', 'bool', false, 'Sem sinal (só estática)']] },
     body: { label: 'Física', fields: [['kind', 'select', 'dyn', 'Tipo', [['dyn', 'Dinâmico (cai e colide)'], ['static', 'Estático (parede, chão)'], ['trigger', 'Gatilho (só detecta)']]], ['gravity', 'bool', true, 'Gravidade'], ['w', 'num', 0, 'Largura da colisão (0 = auto)'], ['h', 'num', 0, 'Altura da colisão (0 = auto)'], ['d', 'num', 0, 'Profundidade (3D, 0 = auto)'], ['ox', 'num', 0, 'Hitbox: deslocar X'], ['oy', 'num', 0, 'Hitbox: deslocar Y'], ['oz', 'num', 0, 'Hitbox: deslocar Z (3D)'], ['bounce', 'range', 0, 'Quique', [0, 1, 0.05]], ['vx', 'num', 0, 'Velocidade X'], ['vy', 'num', 0, 'Velocidade Y'], ['vz', 'num', 0, 'Velocidade Z']] },
@@ -6243,6 +6336,7 @@ function aoClicar (e) {
       },
       retanguloUI: el => G.uiRect(el),
       estiloUI: css => G.addStyle(css),
+      alimentarCardume: (alvo, x, y, z, segundos) => G.alimentarCardume(alvo, x, y, z, segundos),
       guardar: (k, v) => G.store(k, v),
       ler: (k, d) => G.fetchSave(k, d),
       apagar: k => G.store(k, undefined),
@@ -6962,6 +7056,28 @@ function aoClicar (e) {
         this.each(e => this.fire(e, 'keyup', { key: k, ev }, n => keyFilter(n, k)))
       }
     }
+    alimentarCardume (alvo, x, y, z, segundos) {
+      const e = typeof alvo === 'object' ? alvo : this.find(alvo)
+      if (!e?._alive || e.active === false || !e.c.cardume?.seguirComida || ![x, y, z].every(Number.isFinite)) return false
+      const st = e._cd || (e._cd = cardumeState())
+      st.comida = { x, y, z, ate: st.t + clamp(Number(segundos) || 5, 0.2, 30) }
+      return true
+    }
+    assustarCardume (p) {
+      if (!this.is3D || !this.r3) return
+      const nivel = this.ents.find(e => e._alive && e.active !== false && e._L === this.layers[0] && e.c.agua && e.c.agua.on !== false)?.y
+      if (!Number.isFinite(nivel)) return
+      const ponto = this.r3.groundPoint(p[0] * this.k, p[1] * this.k, nivel)
+      if (!ponto) return
+      for (const e of this.ents) {
+        const c = e.c.cardume
+        if (!c || !e._alive || e.active === false || e.hide || c.on === false || c.fugir === false || e._L !== this.layers[0]) continue
+        if (Math.hypot(ponto[0] - e.x, ponto[2] - e.z) > (Number(c.raio) || 6)) continue
+        const st = e._cd || (e._cd = cardumeState())
+        const prof = Math.min(0.8, Math.max(0.2, (Number(c.profundidade) || 3) * 0.35))
+        st.susto = { x: ponto[0], y: nivel - prof, z: ponto[2], ate: st.t + 1.2 }
+      }
+    }
     onDown (ev) {
       this.root.focus({ preventScroll: true })
       if (this.dlg && this.dlg.lock) {
@@ -6974,6 +7090,7 @@ function aoClicar (e) {
         this.capture = false
       }
       const fp = this.ents.find(e => e._alive && e.active !== false && e.c.fps)
+      if (ev.button === 0) this.assustarCardume(this.locked() ? [this.W / 2, this.H / 2] : this.toDesign(ev))
       if (fp && !this.locked()) {
         this.lockMouse(true)
         this.mouse.down = true
@@ -10733,7 +10850,7 @@ function aoClicar (e) {
         for (const e of this.ents) {
           if (e._alive && e.active !== false && e.c.particles) partStep(e, e._pt || (e._pt = partState()), dt, is3(this, e), this.t)
           if (e._alive && e.active !== false && e.c.chuva) chuvaStep(this, e, e._ch || (e._ch = chuvaState()), dt)
-          if (e._alive && e.active !== false && e.c.cardume) cardumeStep(e, e._cd || (e._cd = cardumeState()), dt)
+          if (e._alive && e.active !== false && e.c.cardume) cardumeStep(e, e._cd || (e._cd = cardumeState()), dt, cardumeMeio(e, this.ents, this.assets))
           if (e._alive && e.active !== false && e.c.clima && is3(this, e)) climaStep(this, e, e._cl || (e._cl = climaState()), dt)
         }
         for (const tw of this.tweens.slice()) {
@@ -11752,5 +11869,5 @@ function aoClicar (e) {
     await g.start()
   }
 
-  return { PLANOS, planoIdx, H2, H3, hierPassa, hierDesc, hierCiclo, hierRelativos, hierCopia, TIPO, lerCampos, compSource, trechoCampos, HUD_ANC, HUD_TIPOS, hudItemNovo, hudDraw, pixelDesenha, pixelLargura, hudVars, hudFmt, hudCond, hudVal, clothCols, meshCollider, meshColliderAsync, isMeshCol, hitForma, cloth3Init, cloth3Mesh, cloth3Step, clothEnt, LIQS, LIQ_OPTS, liqState, liqStep, liqDraw2D, softInit, softSig, softStep, softDraw, uiCss, bindImgs, PARTS, PART_OPTS, partState, partStep, partLook, partDraw2D, seguirMat, seguirRaiz, planoNoQuad, chuvaState, chuvaStep, chuvaDesenha, chuvaClarao, PEIXE_GEO, cardumeState, cardumeStep, cardumeExtras, aguaOp, sprite3dExtras, navGrade, navAchar, navPes, navObstaculo, chuvaOp, chuvaChao, hexRgb, CLIMA_TEMPOS, climaState, climaStep, climaOp, climaHoraTxt, geraRnd, geraFachada, geraPiso, geraPedraGeo, geraRodar, FILTROS, FILTRO_CAMPOS, filtroBase, filtroParams, FiltroGL, vigiaState, vigiaNome, vigiaPan, vigiaCam, vigiaVe, vigiaFiltro, rondaRota, rondaTabela, rondaNivelDe, rondaBloqueado, rondaState, light2D, flick, seedOf, hitBox, crispOf, inlineFix, COMPAT, scopeNames, normPath, PAD, PADS, TIMERS, scriptSource, nodeSource, srcKey, modBody, webfonts, UI_CSS, HOOKS, MOD_HOOKS, pivot2D, keyOf, fillText, VERSION, COMP, COMP_ORDER, NODES, CATS, KEYS, CMP, PROPS, FONTS, EASE_N, DEFAULT_SCRIPT, newComp, newEntity, newScene, newProject, Assets, Game, R3D, drawEnt2D, vis2D, clone, uid, toStr, keyLabel, normKey, compileGraph, boot, clamp, lerp }
+  return { PLANOS, planoIdx, H2, H3, hierPassa, hierDesc, hierCiclo, hierRelativos, hierCopia, TIPO, lerCampos, compSource, trechoCampos, HUD_ANC, HUD_TIPOS, hudItemNovo, hudDraw, pixelDesenha, pixelLargura, hudVars, hudFmt, hudCond, hudVal, clothCols, meshCollider, meshColliderAsync, isMeshCol, hitForma, cloth3Init, cloth3Mesh, cloth3Step, clothEnt, LIQS, LIQ_OPTS, liqState, liqStep, liqDraw2D, softInit, softSig, softStep, softDraw, uiCss, bindImgs, PARTS, PART_OPTS, partState, partStep, partLook, partDraw2D, seguirMat, seguirRaiz, planoNoQuad, chuvaState, chuvaStep, chuvaDesenha, chuvaClarao, PEIXE_GEO, cardumeState, cardumeMeio, cardumeStep, cardumeExtras, aguaOp, sprite3dExtras, navGrade, navAchar, navPes, navObstaculo, chuvaOp, chuvaChao, hexRgb, CLIMA_TEMPOS, climaState, climaStep, climaOp, climaHoraTxt, geraRnd, geraFachada, geraPiso, geraPedraGeo, geraRodar, FILTROS, FILTRO_CAMPOS, filtroBase, filtroParams, FiltroGL, vigiaState, vigiaNome, vigiaPan, vigiaCam, vigiaVe, vigiaFiltro, rondaRota, rondaTabela, rondaNivelDe, rondaBloqueado, rondaState, light2D, flick, seedOf, hitBox, crispOf, inlineFix, COMPAT, scopeNames, normPath, PAD, PADS, TIMERS, scriptSource, nodeSource, srcKey, modBody, webfonts, UI_CSS, HOOKS, MOD_HOOKS, pivot2D, keyOf, fillText, VERSION, COMP, COMP_ORDER, NODES, CATS, KEYS, CMP, PROPS, FONTS, EASE_N, DEFAULT_SCRIPT, newComp, newEntity, newScene, newProject, Assets, Game, R3D, drawEnt2D, vis2D, clone, uid, toStr, keyLabel, normKey, compileGraph, boot, clamp, lerp }
 })()

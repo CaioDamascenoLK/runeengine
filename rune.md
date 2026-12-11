@@ -357,6 +357,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   a sombra e testa a reserva. Se o navegador não oferecer adaptador WebGPU,
   o teste verifica WebGL2 e registra que pulou a comparação.
 
+## Cardume interativo (1.32.1)
+
+- Os peixes leem os vizinhos de uma grade espacial e aplicam o movimento
+  depois de calcular o quadro inteiro. O meio fornece água, jogador e
+  obstáculos sólidos próximos do cardume.
+- Um clique na água liga a fuga por 1,2 segundo. `rune.alimentarCardume`
+  atrai peixes com Seguir comida marcado.
+- `uPeixe` aplica a ondulação na malha padrão no WebGL. A participação da
+  malha no lote de instâncias considera o estado da ondulação.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok
