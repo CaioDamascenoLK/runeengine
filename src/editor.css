@@ -1308,3 +1308,10 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 .st-recente-abrir small { color: var(--tx2) }
 
 .host-atualizacao { position: fixed; right: 16px; bottom: 16px; z-index: 110; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: calc(100vw - 32px); padding: 10px 12px; border: 1px solid #765aab; border-radius: 10px; background: #1b142b; color: var(--tx); font-size: 13px }
+
+.shader-fonte { position: relative; height: 112px; background: var(--void); border: 1px solid var(--line); border-radius: 6px }
+.shader-fonte pre, .shader-fonte textarea { box-sizing: border-box; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 8px; border: 0; overflow: auto; white-space: pre; font: 11px/1.45 var(--mono); tab-size: 2 }
+.shader-fonte pre { pointer-events: none }
+.shader-fonte pre.preset { opacity: .55 }
+.shader-fonte textarea { resize: none; background: transparent; color: transparent; caret-color: #fff }
+.shader-fonte textarea::selection { background: #8c76c64d }

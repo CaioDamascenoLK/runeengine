@@ -17,6 +17,36 @@ const RUNE_WEBGPU = {
     }
     return this.pedido
   },
+  material (estado, lista) {
+    const chave = JSON.stringify(Array.from(lista.keys()))
+    if (estado.materiais.has(chave)) return estado.materiais.get(chave)
+    const mat = { lista, pipeline: null, erro: '' }
+    const criar = async () => {
+      const code = shaderWGSL(RUNE_WGSL_OPACO, lista)
+      estado.device.pushErrorScope('validation')
+      const shader = estado.device.createShaderModule({ code })
+      const validacao = estado.device.popErrorScope()
+      const info = await shader.getCompilationInfo()
+      const erros = info.messages.filter(m => m.type === 'error')
+      if (erros.length) throw new Error(erros.map(m => m.message).join('\n'))
+      const erro = await validacao
+      if (erro) throw new Error(erro.message)
+      mat.pipeline = await estado.prepararOpacos(shader)
+    }
+    mat.pronto = criar().catch(err => { mat.erro = err.message || 'Erro WGSL' })
+    estado.materiais.set(chave, mat)
+    if (estado.materiais.size > 8) estado.materiais.delete(estado.materiais.keys().next().value)
+    return mat
+  },
+  async validarMaterial (codigo) {
+    if (!codigo) return ''
+    if (codigo.length > 8192) return 'O trecho precisa ter até 8192 caracteres.'
+    const estado = this.estado || await this.iniciar()
+    if (!estado) return null
+    const mat = this.material(estado, new Map([[codigo, 1]]))
+    await mat.pronto
+    return mat.erro
+  },
   async preparar () {
     if (typeof navigator === 'undefined' || !navigator.gpu) return null
     const adapter = await navigator.gpu.requestAdapter()
@@ -40,15 +70,17 @@ const RUNE_WEBGPU = {
       ] })
       const vertex = { module: shader, entryPoint: 'malha', buffers: [
         { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
-        { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] }
+        { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
+        { arrayStride: 8, attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x2' }] }
       ] }
-      const opacos = await device.createRenderPipelineAsync({
-        layout: device.createPipelineLayout({ bindGroupLayouts: [cena, sombras] }),
-        vertex,
-        fragment: { module: shader, entryPoint: 'corFinal', targets: [{ format: formato }] },
+      const layout = device.createPipelineLayout({ bindGroupLayouts: [cena, sombras] })
+      const prepararOpacos = module => device.createRenderPipelineAsync({
+        layout, vertex: { ...vertex, module },
+        fragment: { module, entryPoint: 'corFinal', targets: [{ format: formato }] },
         primitive: { topology: 'triangle-list' },
         depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }
       })
+      const opacos = await prepararOpacos(shader)
       const profundidade = await device.createRenderPipelineAsync({
         layout: device.createPipelineLayout({ bindGroupLayouts: [cena] }),
         vertex: { module: shader, entryPoint: 'sombra', buffers: [vertex.buffers[0]] },
@@ -58,7 +90,7 @@ const RUNE_WEBGPU = {
       const recorte = podeRecortar ? await device.createComputePipelineAsync({
         layout: 'auto', compute: { module: device.createShaderModule({ code: RUNE_WGSL_RECORTE }), entryPoint: 'escolher' }
       }) : null
-      return { adapter, device, formato, cena, sombras, opacos, profundidade, recorte }
+      return { adapter, device, formato, cena, sombras, opacos, profundidade, recorte, prepararOpacos, materiais: new Map() }
     } catch (err) {
       device.destroy()
       throw err
@@ -128,6 +160,7 @@ struct Fragmento {
   @location(1) normal: vec3f,
   @location(2) cor: vec4f,
   @location(3) material: vec4f,
+  @location(4) uv: vec2f,
 }
 @group(0) @binding(0) var<uniform> cena: Cena;
 @group(0) @binding(1) var<storage, read> objetos: array<Instancia>;
@@ -138,10 +171,11 @@ struct Fragmento {
 fn recorte(p: vec4f) -> vec4f {
   return vec4f(p.xy, 0.5 * (p.z + p.w), p.w);
 }
-@vertex fn malha(@location(0) p: vec3f, @location(1) n: vec3f, @builtin(instance_index) i: u32) -> Fragmento {
+@vertex fn malha(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @builtin(instance_index) i: u32) -> Fragmento {
   let e = objetos[indices[i]];
-  let w = e.modelo * vec4f(p, 1);
-  return Fragmento(recorte(cena.vp * w), w.xyz, e.normal * n, e.cor, e.material);
+  let desloc = sin(cena.sol.w * 1.6 + e.modelo[3].x * 0.9 + p.y) * e.material.w * pow(clamp(p.y + 0.5, 0, 1), 2);
+  let w = e.modelo * vec4f(p + vec3f(desloc, 0, 0), 1);
+  return Fragmento(recorte(cena.vp * w), w.xyz, e.normal * n, e.cor, e.material, uv);
 }
 @vertex fn sombra(@location(0) p: vec3f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f {
   return recorte(cena.solVp * objetos[i].modelo * vec4f(p, 1));
@@ -158,8 +192,8 @@ fn sombraSol(w: vec3f, n: vec3f) -> f32 {
 }
 @fragment fn corFinal(v: Fragmento, @builtin(front_facing) frente: bool) -> @location(0) vec4f {
   let n = normalize(v.normal) * select(-1.0, 1.0, frente);
-  let cartoon = v.material.y > 0.5;
-  let plana = v.material.w > 0.5;
+  let cartoon = fract(v.material.y * 0.5) > 0.25;
+  let plana = v.material.y > 1.5;
   let d = select(max(dot(n, -cena.solDir.xyz), 0), 0.85, plana);
   let faixaSol = select(select(0.3, 0.62, d > 0.25), 1, d > 0.62);
   var corLuz = cena.ambiente.xyz + cena.sol.xyz * select(d, faixaSol, cartoon);
@@ -178,7 +212,7 @@ fn sombraSol(w: vec3f, n: vec3f) -> f32 {
     corLuz += luz.cor.xyz * select(nl * sh, banda, cartoon) * att * 1.35;
   }
   let glow = v.cor.xyz * v.material.x;
-  let c = v.cor.xyz * corLuz + glow;
+  var c = v.cor.xyz * corLuz + glow;
   let hi = max(c - 0.75, vec3f(0));
   let cor = min(c, vec3f(0.75)) + 0.25 * (1 - exp(-hi * 4));
   return vec4f(select(cor, v.cor.xyz + glow, v.material.z > 0.5), 1);
@@ -231,6 +265,7 @@ class RuneRendererGPU {
     for (const e of o.ents) {
       if (e.hide || e.active === false) continue
       const m = e.c.mesh
+      if (m && shaderFonte(e.c.shader, 'glsl') && !shaderFonte(e.c.shader, 'wgsl')) return false
       if (m && ((m.alpha !== undefined && m.alpha < 1) || m.tex || m.texViva || m.reflexo || m.aguaSuperficie ||
         m.naCamera || m.arred || m.shape === 'terreno' || m.shape === 'model' || m.estilo === 'realista' ||
         m.outline || m.balanco || m.ondulaPeixe)) return false
@@ -300,7 +335,7 @@ class RuneRendererGPU {
     else {
       const min = g.min || [-1, -1, -1]
       const max = g.max || [1, 1, 1]
-      gpu = { p: this.buffer(g.p), n: this.buffer(normal), count: g.count, centro: min.map((v, i) => (v + max[i]) * 0.5), raio: Math.hypot(...min.map((v, i) => (max[i] - v) * 0.5)) }
+      gpu = { p: this.buffer(g.p), n: this.buffer(normal), uv: this.buffer(g.uv), count: g.count, centro: min.map((v, i) => (v + max[i]) * 0.5), raio: Math.hypot(...min.map((v, i) => (max[i] - v) * 0.5)) }
     }
     this.geos.set(normal, gpu)
     return gpu
@@ -326,7 +361,7 @@ class RuneRendererGPU {
     return Array.from(porGeo, ([g, [sombra, semSombra]]) => ({ g, sombra: sombra.length, ents: sombra.concat(semSombra) }))
   }
 
-  grupos (lotes, usarRecorte) {
+  grupos (lotes, usarRecorte, material) {
     const total = lotes.reduce((n, l) => n + l.ents.length, 0)
     if (this.instancias.length < total * 40 || !this.instBuffer) {
       if (this.instBuffer) this.instBuffer.destroy()
@@ -354,7 +389,9 @@ class RuneRendererGPU {
         const j = i++ * 40
         dados.set(W, j)
         dados.set([inv[0], inv[4], inv[8], 0, inv[1], inv[5], inv[9], 0, inv[2], inv[6], inv[10], 0], j + 16)
-        dados.set([...cor, 1, m.glow || 0, est === 'cartoon' ? 1 : 0, m.semLuz ? 1 : 0, m.plano ? 1 : 0], j + 28)
+        const slot = material?.lista.get(shaderFonte(e.c.shader, 'wgsl')) || 0
+        const onda = e.c.shader?.on !== false ? SHADER_PRESETS[e.c.shader?.preset]?.[4] || 0 : 0
+        dados.set([...cor, slot, m.glow || 0, (est === 'cartoon' ? 1 : 0) + (m.plano ? 2 : 0), m.semLuz ? 1 : 0, onda], j + 28)
         const centro = R3D.M.xf(W, ...l.g.centro, 1)
         const tam = m.geo?.raw ? 1e12 : l.g.raio * Math.max(Math.abs(e.sx ?? 1), Math.abs(e.sy ?? 1), Math.abs(e.sz ?? 1), m.gizmo || 0)
         dados.set([centro[0], centro[1], centro[2], tam], j + 36)
@@ -406,6 +443,7 @@ class RuneRendererGPU {
     const yaw = (solCena.yaw ?? 35) * Math.PI / 180
     const pit = (solCena.pitch ?? 55) * Math.PI / 180
     dados.set(R3D.hex(solCena.color || '#fff4e0').map(c => c * (solCena.power ?? 1)), 36)
+    dados[39] = o.time ?? performance.now() / 1000
     dados.set([-Math.cos(pit) * Math.sin(yaw), -Math.sin(pit), -Math.cos(pit) * Math.cos(yaw)], 40)
     const dist = e => Math.hypot(e.x - C.eye[0], e.y - C.eye[1], e.z - C.eye[2])
     const ent = o.ents.filter(e => e.c.light && !e.hide && e.active !== false).sort((a, b) => (b.c.light.tipo === 'sol') - (a.c.light.tipo === 'sol') || dist(a) - dist(b)).slice(0, 8)
@@ -448,8 +486,11 @@ class RuneRendererGPU {
     const w = r.cv.width
     const h = r.cv.height
     if (!w || !h || w > this.d.limits.maxTextureDimension2D || h > this.d.limits.maxTextureDimension2D) return false
+    const shaders = shaderLista(o, 'wgsl')
+    const material = shaders.size ? RUNE_WEBGPU.material(this.estado, shaders) : null
+    if (material && !material.pipeline) return false
     this.tamanho(w, h)
-    if (!this.pendente) this.enviar(o, w, h)
+    if (!this.pendente) this.enviar(o, w, h, material)
     const quadro = this.quadro
     if (!quadro) return false
     r.cam = quadro.C
@@ -486,13 +527,13 @@ class RuneRendererGPU {
     passe.end()
   }
 
-  enviar (o, w, h) {
+  enviar (o, w, h, material) {
     const alvo = this.alvo
     const C = this.r.camera(o.cam, o.vw || w, o.vh || h)
     const lotes = this.lotes(o)
     const total = lotes.reduce((n, l) => n + l.ents.length, 0)
     const recorte = !!this.estado.recorte && !o.semFrustum && total >= 128 && lotes.length <= 1024
-    this.grupos(lotes, recorte)
+    this.grupos(lotes, recorte, material)
     const sombras = this.luzes(o, C, lotes)
     const raios = R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
@@ -516,12 +557,13 @@ class RuneRendererGPU {
       colorAttachments: [{ view: alvo.cor.createView(), clearValue: [...bg, 1], loadOp: 'clear', storeOp: 'store' }],
       depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: raios.n ? 'store' : 'discard' }
     })
-    opacos.setPipeline(this.estado.opacos)
+    opacos.setPipeline(material?.pipeline || this.estado.opacos)
     opacos.setBindGroup(0, this.grupo)
     opacos.setBindGroup(1, this.sombraBind)
     for (const [i, l] of lotes.entries()) {
       opacos.setVertexBuffer(0, l.g.p)
       opacos.setVertexBuffer(1, l.g.n)
+      opacos.setVertexBuffer(2, l.g.uv)
       if (recorte) opacos.drawIndirect(this.comandos, i * 16)
       else opacos.draw(l.g.count, l.ents.length, 0, l.inicio)
     }
@@ -556,6 +598,7 @@ class RuneRendererGPU {
       this.geos.delete(key)
       g.p.destroy()
       g.n.destroy()
+      g.uv.destroy()
     }
   }
 
@@ -603,6 +646,7 @@ class RuneRendererGPU {
     for (const g of this.geos.values()) {
       g.p.destroy()
       g.n.destroy()
+      g.uv.destroy()
     }
     this.geos.clear()
     if (this.blit) {

@@ -428,6 +428,19 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - As juntas ligam objetos por nome. A âncora fica no espaço local do corpo.
   A dobradiça usa o eixo Y local. Nesta etapa, use corpos na raiz da cena.
 
+## Shader por material (1.32.8)
+
+- Os trechos do componente Shader modificam `saida.cor` e
+  `saida.emissao`. Recebem `tempo`, `posicao`, `normal`, `uv`, `luz`,
+  `imagem`, `corBase` e `corFinal`.
+- O Inspetor usa o realce de código e valida GLSL ou WGSL com o
+  renderizador correspondente. O trecho digitado prevalece sobre o
+  preset naquela linguagem. Um trecho inválido usa o material normal
+  ou o renderizador de reserva.
+- O WebGPU executa WGSL no passe opaco. A amostra de textura nele ainda
+  é branca. Materiais com textura usam GLSL no WebGL2, que fornece a
+  amostra real. A folhagem usa o balanço de vértices do preset.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

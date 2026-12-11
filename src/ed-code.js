@@ -208,7 +208,8 @@ function aCadaQuadro (e, dt) {
 }
 `]
 ]
-function hlJS (src) {
+const SHADER_PALAVRAS = new Set(['float', 'int', 'uniform', 'vec2', 'vec3', 'vec4', 'vec2f', 'vec3f', 'vec4f', 'f32', 'i32', 'u32', 'fn', 'var', 'let', 'saida', 'tempo', 'posicao', 'normal', 'uv', 'luz', 'imagem', 'corBase', 'corFinal'])
+function hlJS (src, extras) {
   const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?|`(?:\\.|[^`\\])*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$À-ÿ][\w$À-ÿ]*)(\s*\()?|([\s\S])/g
   let out = ''
   let m
@@ -219,7 +220,7 @@ function hlJS (src) {
     else if (m[4]) {
       const w = m[4]
       if (w === 'rune') out += `<span class="tk-r">${w}</span>`
-      else if (JS_KW.has(w)) out += `<span class="tk-k">${w}</span>`
+      else if (JS_KW.has(w) || extras?.has(w)) out += `<span class="tk-k">${w}</span>`
       else if (m[5]) out += `<span class="tk-f">${w}</span>`
       else out += esc(w)
       if (m[5]) out += esc(m[5])
