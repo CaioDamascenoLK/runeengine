@@ -334,6 +334,16 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - `build.py --portatil` gera `dist/SHA256SUMS.txt`, publicado pelo workflow
   junto aos pacotes da release.
 
+## Regressão do launcher (1.31.6)
+
+- No Linux, rode `python3 build.py --portatil` e
+  `node testes/rodar.js boot dialogos recentes backup recursos janela legado`.
+- `legado.js` abre uma amostra serializada com o motor 1.30.5 pela segunda
+  invocação do launcher e confere o conteúdo depois de Ctrl+S. Use
+  `RUNE_EXEMPLOS_LEGADOS` para incluir os arquivos .rune antigos instalados.
+- O teste intercepta o aviso de atualização no editor. O teste Go
+  verifica o tamanho e SHA-256 sem baixar ou executar uma release.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

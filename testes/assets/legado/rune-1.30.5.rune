@@ -1,0 +1,110 @@
+{
+  "format": "rune",
+  "version": 2,
+  "id": "pp2so72ma",
+  "name": "Exemplo legado",
+  "w": 1280,
+  "h": 720,
+  "pixel": false,
+  "expand": false,
+  "responsivo": false,
+  "start": "sp2so70hf",
+  "scenes": [
+    {
+      "id": "sp2so70hf",
+      "name": "Cena 1",
+      "mode": "2d",
+      "bg": "#120e1c",
+      "gravity": 1600,
+      "ambient": "#3b3458",
+      "sun": {
+        "color": "#fff1dc",
+        "power": 1.05,
+        "yaw": 35,
+        "pitch": 55
+      },
+      "fog": 0,
+      "ents": [
+        {
+          "id": "ep2so71jl",
+          "name": "Câmera",
+          "active": true,
+          "layer": "world",
+          "tag": "",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1,
+          "c": {
+            "camera": {
+              "main": true,
+              "zoom": 1,
+              "fov": 60,
+              "follow": "",
+              "smooth": 0.15
+            }
+          }
+        },
+        {
+          "id": "ep2so7350",
+          "name": "Pacote",
+          "active": true,
+          "layer": "world",
+          "tag": "",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1,
+          "c": {
+            "sprite": {
+              "img": "imagem",
+              "w": 0,
+              "h": 0,
+              "fps": 0,
+              "frame": 0,
+              "play": true,
+              "flipX": false,
+              "repetir": false,
+              "parallax": 0,
+              "alpha": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "imagem",
+      "type": "image",
+      "name": "Ponto",
+      "frames": [
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2oAAAAASUVORK5CYII="
+      ]
+    }
+  ],
+  "globals": [],
+  "modules": [
+    {
+      "id": "modulo",
+      "name": "Configuração",
+      "code": "const capacidade = 12"
+    }
+  ],
+  "html": "<p id=\"exemplo\">Legado</p>",
+  "css": "#exemplo { color: #fff }",
+  "webfonts": "",
+  "arquivos": {
+    "sprites/ponto.png": "imagem"
+  }
+}
