@@ -55,11 +55,11 @@ function shaderWGSL (fonte, lista) {
   return saida;
 }`)
     chama.push(`if (u32(v.cor.w + 0.5) == ${n}u) {
-    let r = runeMaterial${n}(cena.sol.w, v.mundo, n, v.uv, corLuz, vec4f(1), v.cor.xyz, c);
+    let r = runeMaterial${n}(cena.sol.w, v.mundo, n, v.uv, corLuz, imagem, base, c);
     c = max(r.cor + r.emissao, vec3f(0));
   }`)
   }
   return fonte.replace('@fragment fn corFinal', defs.join('\n') + '\n@fragment fn corFinal')
     .replace('  let hi = max(c - 0.75', '  ' + chama.join(' else ') + '\n  let hi = max(c - 0.75')
-    .replace('v.material.z > 0.5), 1);', 'v.material.z > 0.5 && v.cor.w < 0.5), 1);')
+    .replace('v.material.z > 0.5), alfa);', 'v.material.z > 0.5 && v.cor.w < 0.5), alfa);')
 }

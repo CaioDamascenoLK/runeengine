@@ -76,8 +76,48 @@ async function rodar () {
       await renderGPU(s)
       const semSombra = pixels()
       const sombra = comSombra.reduce((n, p, i) => n + (p + 12 < semSombra[i] ? 1 : 0), 0)
-      o.ents[0].c.mesh.alpha = 0.5
-      r.render(o)
+      await r.gpu?.pendente
+      const img = document.createElement('canvas')
+      img.width = img.height = 64
+      const ctx = img.getContext('2d')
+      ctx.fillStyle = '#fc5030'
+      ctx.fillRect(0, 0, 64, 32)
+      ctx.fillStyle = '#51fa70'
+      ctx.fillRect(0, 32, 32, 32)
+      const quad = e('quad', 0, 0, '#ffffff', 'cube')
+      quad.sz = 0.05
+      Object.assign(quad.c.mesh, { tex: 'pintura', quadro: 1, semLuz: true, texModo: 'esticar' })
+      quad.c.shader = { wgsl: 'saida.cor = imagem.rgb * 0.65;', glsl: 'saida.cor = imagem.rgb * 0.65;' }
+      const depois = e('depois', 0, 0, '#174ccf', 'cube')
+      depois.sz = 0.05
+      depois.z = -0.18
+      Object.assign(depois.c.mesh, { semLuz: true, alpha: 0.4, sombra: false })
+      const pintura = { ...o, ents: [quad, depois], assets: { img: { pintura: { frames: [img.cloneNode(), img] } } },
+        cam: { eye: [0, 0, 4], target: [0, 0, 0], fov: 35 } }
+      await RUNE_WEBGPU.validarMaterial(quad.c.shader.wgsl)
+      const comparar = async () => {
+        R.R3D.opc.backend = 'webgl2'
+        r.render(pintura)
+        const a = pixels()
+        const glPng = cv.toDataURL()
+        R.R3D.opc.backend = 'webgpu'
+        await renderGPU(pintura)
+        const b = pixels()
+        await r.gpu?.pendente
+        const quadrantes = [[105, 100], [105, 60], [135, 60]].map(([x, y]) => (y * cv.width + x) * 4)
+        const amostras = quadrantes.map(i => Array.from(b.slice(i, i + 3)))
+        const desvio = Math.max(...quadrantes.flatMap(i => [0, 1, 2].map(k => Math.abs(a[i + k] - b[i + k]))))
+        return { amostras, desvio, backend: r.backend, glPng, gpuPng: cv.toDataURL() }
+      }
+      const opaca = await comparar()
+      depois.z = 0.18
+      quad.c.mesh.alpha = 0.5
+      quad.c.mesh.texAlfa = 'suave'
+      pintura.ents.reverse()
+      const suave = await comparar()
+      quad.c.mesh.texAlfa = 'somar'
+      const aditiva = await comparar()
+      r.render({ ...o, scene: { ...o.scene, fog: { density: 0.1 } } })
       const fallback = r.backend
       await r.gpu?.pendente
       r.liberar()
@@ -88,7 +128,7 @@ async function rodar () {
           const obj = e('peça-' + i, i % 128 < 18 ? (i % 18) / 10 - 0.85 : 90 + i, i >= 128 ? -0.48 : 0.48, '#a099da', i < 128 ? 'cube' : 'sphere')
           obj.sx = obj.sy = obj.sz = 0.18
           return obj
-        }) }
+        }).concat(depois) }
         const outro = new R.R3D.Renderer(cv.cloneNode())
         outro.render(c)
         await outro.gpu?.pendente
@@ -110,7 +150,7 @@ async function rodar () {
         outro.liberar()
         recorte = { indiretos, diff }
       }
-      return { medidas, recorte, adapter: true, gpuBackend, fallback, lotes, diff: diff / (cv.width * cv.height * 3), mudou, sombra, erros, glPng, gpuPng }
+      return { medidas, recorte, adapter: true, gpuBackend, fallback, lotes, diff: diff / (cv.width * cv.height * 3), mudou, sombra, erros, glPng, gpuPng, texturas: [opaca, suave, aditiva] }
     })
     if (!r.adapter) {
       assert.equal(r.backend, 'webgl2')
@@ -125,6 +165,18 @@ async function rodar () {
     assert.ok(r.diff < 11, 'diferença média entre os renderizadores: ' + r.diff)
     assert.ok(r.sombra > 60, 'o passe de profundidade precisa produzir uma sombra')
     assert.deepEqual(r.erros, [])
+    for (const { backend, desvio, amostras } of r.texturas) {
+      assert.equal(backend, 'webgpu')
+      assert.ok(desvio <= 4, JSON.stringify({ desvio, amostras }))
+    }
+    const [opaca, suave, aditiva] = r.texturas.map(x => x.amostras)
+    assert.ok(opaca[0][0] > 130 && opaca[1][1] > 130 && opaca[2][2] > opaca[2][0], JSON.stringify(opaca))
+    assert.ok(opaca[0][0] > suave[0][0] && aditiva[0][0] > suave[0][0])
+    if (process.env.RUNE_CAPTURA) {
+      for (const [i, { glPng, gpuPng }] of r.texturas.entries()) for (const [nome, data] of [['webgl2', glPng], ['webgpu', gpuPng]]) {
+        await writeFile(`${process.env.RUNE_CAPTURA}-material-${i}-${nome}.png`, Buffer.from(data.split(',')[1], 'base64'))
+      }
+    }
     if (r.recorte) {
       assert.deepEqual([r.recorte.indiretos[1], r.recorte.indiretos[5], r.recorte.indiretos[7]], [18, 18, 128])
       assert.ok(r.recorte.diff < 0.5, 'o recorte preserva a imagem')
@@ -134,6 +186,7 @@ async function rodar () {
       if (process.env.RUNE_CAPTURA) await writeFile(process.env.RUNE_CAPTURA + '-' + nome + '.png', Buffer.from(data.split(',')[1], 'base64'))
     }
     console.log('WebGPU: instâncias, luz pontual, sombra solar e reserva. Diferença média RGB:', r.diff)
+    console.log('Materiais texturizados: recorte, transparência suave e aditiva. Maior desvio nas amostras RGB:', Math.max(...r.texturas.map(t => t.desvio)))
   } finally {
     await browser.close()
   }
