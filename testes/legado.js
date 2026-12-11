@@ -48,12 +48,14 @@ async function rodar () {
       await prefs.check()
       const novidades = page.getByRole('button', { name: 'Ver novidades' })
       await novidades.waitFor()
-      const abriu = page.waitForResponse(r => r.url().endsWith('/rune/atualizacao/novidades'))
-      await novidades.click()
-      assert.equal((await abriu).status(), 204)
+      if (process.env.RUNE_CAPTURA) await page.screenshot({ path: process.env.RUNE_CAPTURA })
+      const [abriu] = await Promise.all([
+        page.waitForResponse(r => r.url().endsWith('/rune/atualizacao/novidades')),
+        novidades.click()
+      ])
+      assert.equal(abriu.status(), 204)
       await prefs.uncheck()
       await novidades.waitFor({ state: 'detached' })
-      if (process.env.RUNE_CAPTURA) await page.screenshot({ path: process.env.RUNE_CAPTURA })
     }))
     console.log(`${projetos.length} projeto(s) legado(s) aberto(s) pelo launcher e salvo(s). Aviso de atualização conferido.`)
     if (projetos.length === 1) console.log('A pasta de exemplos legados não foi incluída. Teste feito com a amostra gerada no motor 1.30.5.')

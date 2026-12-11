@@ -42,6 +42,13 @@ async function janela (teste, preparar) {
       window.showDirectoryPicker = undefined
       localStorage.setItem('rune.procurar-atualizacoes', 'false')
     })
+    await page.route(base + '/', async rota => {
+      const r = await rota.fetch()
+      const html = await r.text()
+      await rota.fulfill({ response: r, body: html
+        .replace('if (!HERO3D.init(cubeCv))', 'if (true)')
+        .replace('for (const j of jobs) await j()', 'jobs.length = 0') })
+    })
     if (preparar) await preparar(page)
     await page.goto(base)
     await page.waitForSelector('#start.on')
