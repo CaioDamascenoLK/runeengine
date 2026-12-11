@@ -28,6 +28,10 @@ async function rodar () {
     }
     await writeFile(arquivo, JSON.stringify(P))
     await launcher(dir, arquivo, () => janela(async page => {
+      const html = await resposta('/')
+      assert.equal(html.headers.get('cross-origin-opener-policy'), 'same-origin')
+      assert.equal(html.headers.get('cross-origin-embedder-policy'), 'require-corp')
+      assert.equal(await page.evaluate(() => crossOriginIsolated && typeof SharedArrayBuffer === 'function'), true)
       const inicio = Date.now()
       const reqs = []
       page.on('request', r => { if (r.url().includes('/rune/recurso?')) reqs.push([r.method(), r.url()]) })
@@ -55,6 +59,22 @@ async function rodar () {
       assert.equal(P.assets[0].frames[0], 'data:image/png;base64,' + png.toString('base64'))
       assert.equal(JSON.parse(await readFile(arquivo, 'utf8')).assets[0].frames[0].$arquivo, 'recursos/imagens/Ponto.png')
       if (process.env.RUNE_CAPTURA) await page.screenshot({ path: process.env.RUNE_CAPTURA })
+      const edicao = await page.evaluate(async () => {
+        const s = scene()
+        s.mode = '3d'
+        const e = R.newEntity('Terreno', '3d')
+        const t = TER.novo(257, 90)
+        e.c.mesh = Object.assign(R.newComp('mesh'), { shape: 'terreno', ter: t })
+        s.ents.push(e)
+        const antes = t.h
+        await TERR.gerar(e, false)
+        const gerado = t.h
+        undo()
+        const desfeito = ent(e.id).c.mesh.ter.h
+        redo()
+        return gerado !== antes && desfeito === antes && ent(e.id).c.mesh.ter.h === gerado
+      })
+      assert.equal(edicao, true)
     }))
     console.log('Recursos: abertura por URL, ETag, gravação diferencial e cópia portátil conferidos.')
   } finally {
