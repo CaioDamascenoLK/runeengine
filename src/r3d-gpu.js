@@ -72,13 +72,19 @@ const RUNE_WEBGPU = {
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } }
       ] })
+      const terreno = device.createBindGroupLayout({ entries: [
+        ...Array.from({ length: 5 }, (_, binding) => ({ binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } })),
+        { binding: 5, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+        { binding: 6, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+        { binding: 7, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }
+      ] })
       const vertex = { module: shader, entryPoint: 'malha', buffers: [
         { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
         { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
         { arrayStride: 8, attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x2' }] },
         { arrayStride: 12, attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x3' }] }
       ] }
-      const layout = device.createPipelineLayout({ bindGroupLayouts: [cena, sombras, textura] })
+      const layout = device.createPipelineLayout({ bindGroupLayouts: [cena, sombras, textura, terreno] })
       const misturas = [null, 'one-minus-src-alpha', 'one']
       const prepararMalhas = module => Promise.all(misturas.concat(misturas).map((dest, i) => {
         const alvo = { format: formato }
@@ -106,7 +112,7 @@ const RUNE_WEBGPU = {
       const recorte = podeRecortar ? await device.createComputePipelineAsync({
         layout: 'auto', compute: { module: device.createShaderModule({ code: RUNE_WGSL_RECORTE }), entryPoint: 'escolher' }
       }) : null
-      return { adapter, device, formato, cena, sombras, textura, vazioBind, pipelines, profundidade, recorte, prepararMalhas, materiais: new Map() }
+      return { adapter, device, formato, cena, sombras, textura, terreno, vazioBind, pipelines, profundidade, recorte, prepararMalhas, materiais: new Map() }
     } catch (err) {
       device.destroy()
       throw err
@@ -195,6 +201,18 @@ struct Fragmento {
 @group(1) @binding(1) var compararSombra: sampler_comparison;
 @group(2) @binding(0) var mapaCor: texture_2d<f32>;
 @group(2) @binding(1) var filtrarCor: sampler;
+struct Camadas {
+  cores: array<vec4f, 4>,
+  dimensoes: vec4f,
+}
+@group(3) @binding(0) var mapaPesos: texture_2d<f32>;
+@group(3) @binding(1) var camada0: texture_2d<f32>;
+@group(3) @binding(2) var camada1: texture_2d<f32>;
+@group(3) @binding(3) var camada2: texture_2d<f32>;
+@group(3) @binding(4) var camada3: texture_2d<f32>;
+@group(3) @binding(5) var filtrarPesos: sampler;
+@group(3) @binding(6) var filtrarCamadas: sampler;
+@group(3) @binding(7) var<uniform> terreno: Camadas;
 
 fn recorte(p: vec4f) -> vec4f {
   return vec4f(p.xy, 0.5 * (p.z + p.w), p.w);
@@ -264,12 +282,29 @@ fn sombraSol(w: vec3f, n: vec3f) -> f32 {
   let s = textureSampleCompareLevel(mapaSombra, compararSombra, uv, p.z - 0.0004);
   return select(1, s, dentro);
 }
+fn misturarCamadas(uv: vec2f) -> vec3f {
+  let n = terreno.dimensoes.x;
+  let pesos = textureSample(mapaPesos, filtrarPesos, (uv * (n - 1) + 0.5) / n).rgb;
+  let soma = pesos.x + pesos.y + pesos.z;
+  let w = pesos / max(1.0, soma);
+  let cores = terreno.cores;
+  let u0 = uv * cores[0].w;
+  let u1 = uv * cores[1].w;
+  let u2 = uv * cores[2].w;
+  let u3 = uv * cores[3].w;
+  let c0 = textureSample(camada0, filtrarCamadas, vec2f(u0.x, 1 - u0.y)).rgb * cores[0].rgb;
+  let c1 = textureSample(camada1, filtrarCamadas, vec2f(u1.x, 1 - u1.y)).rgb * cores[1].rgb;
+  let c2 = textureSample(camada2, filtrarCamadas, vec2f(u2.x, 1 - u2.y)).rgb * cores[2].rgb;
+  let c3 = textureSample(camada3, filtrarCamadas, vec2f(u3.x, 1 - u3.y)).rgb * cores[3].rgb;
+  return c0 * max(0.0, 1.0 - soma) + c1 * w.r + c2 * w.g + c3 * w.b;
+}
 @fragment fn corFinal(v: Fragmento, @builtin(front_facing) frente: bool) -> @location(0) vec4f {
   let imagem = textureSample(mapaCor, filtrarCor, vec2f(v.uv.x, 1 - v.uv.y));
   let suave = v.opacidade.y > 0.5;
   let alfa = v.opacidade.x * select(1.0, imagem.a, suave);
   if ((!suave && imagem.a < 0.4) || (suave && alfa < 0.004)) { discard; }
-  let base = v.cor.xyz * imagem.rgb;
+  var base = v.cor.xyz * imagem.rgb;
+  if (terreno.dimensoes.x > 1) { base = v.cor.xyz * misturarCamadas(v.uv); }
   let n = normalize(v.normal) * select(-1.0, 1.0, frente);
   let cartoon = fract(v.material.y * 0.5) > 0.25;
   let plana = v.material.y > 1.5;
@@ -489,7 +524,7 @@ class RuneRendererGPU {
       const m = e.c.mesh
       if (m && shaderFonte(e.c.shader, 'glsl') && !shaderFonte(e.c.shader, 'wgsl')) return false
       if (m && (m.texViva || m.reflexo || m.aguaSuperficie || (m.tex && (m.texAlfa === 'luz' || m.relevo > 0)) ||
-        m.naCamera || m.arred || m.shape === 'terreno' || m.shape === 'model' || m.estilo === 'realista' ||
+        m.naCamera || m.arred || (m.shape === 'terreno' && m.tex) || m.shape === 'model' || m.estilo === 'realista' ||
         m.outline)) return false
       const l = e.c.light
       if (!l) continue
@@ -522,7 +557,13 @@ class RuneRendererGPU {
     }))
     this.branco = this.d.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
     this.d.queue.writeTexture({ texture: this.branco }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 4 }, [1, 1])
-    this.brancoBind = this.ligarTextura(this.branco, false)
+    const brancoView = this.branco.createView()
+    this.brancoBind = this.ligarTextura(brancoView, false)
+    this.texturaBranca = { view: brancoView, bind: this.brancoBind }
+    this.terrenos = new Map()
+    this.filtrarPesos = this.d.createSampler({ minFilter: 'linear', magFilter: 'linear' })
+    this.semTerreno = this.d.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM })
+    this.semTerrenoBind = this.ligarTerreno(brancoView, Array(4).fill(brancoView), this.semTerreno, false)
     this.instancias = new Float32Array(0)
     this.alvo = null
     this.quadro = null
@@ -572,6 +613,22 @@ class RuneRendererGPU {
     return gpu
   }
 
+  soltarGeometria (chave, g) {
+    this.geos.delete(chave)
+    g.p.destroy()
+    g.n.destroy()
+    g.uv.destroy()
+    g.face.destroy()
+  }
+
+  soltarGeometriaTerreno (geo) {
+    if (!geo) return
+    for (const chave of new Set([geo.n, geo.sm, geo.fn])) {
+      const g = this.geos.get(chave)
+      if (g) this.soltarGeometria(chave, g)
+    }
+  }
+
   guia (e, o) {
     if (!o.editor) return null
     if (e.c.light) return { shape: 'sphere', color: e.c.light.color, glow: 1, toon: false, gizmo: 0.25, sombra: false }
@@ -579,9 +636,9 @@ class RuneRendererGPU {
     return null
   }
 
-  ligarTextura (textura, nitido) {
+  ligarTextura (view, nitido) {
     return this.d.createBindGroup({ layout: this.estado.textura, entries: [
-      { binding: 0, resource: textura.createView() }, { binding: 1, resource: this.filtros[Number(nitido)] }
+      { binding: 0, resource: view }, { binding: 1, resource: this.filtros[Number(nitido)] }
     ] })
   }
 
@@ -606,7 +663,8 @@ class RuneRendererGPU {
         altura = Math.max(1, altura >> 1)
         nivel++
       }
-      return { tex, bind: this.ligarTextura(tex, nitido) }
+      const view = tex.createView()
+      return { tex, view, bind: this.ligarTextura(view, nitido) }
     } catch (err) {
       tex.destroy()
       throw err
@@ -619,7 +677,7 @@ class RuneRendererGPU {
     const im = quadros?.[quadro]
     const w = im?.naturalWidth || im?.width || 0
     const h = im?.naturalHeight || im?.height || 0
-    if (!w || !h) return this.brancoBind
+    if (!w || !h) return this.texturaBranca
     const filtro = o.assets?.meta?.[m.tex]?.filtro
     const nitido = m.nitido === true || filtro === 'nitido' || (filtro !== 'suave' && (!!o.pixel || Math.max(w, h) <= 128))
     if (!this.texturas.has(im)) this.texturas.set(im, new Map())
@@ -627,29 +685,95 @@ class RuneRendererGPU {
     if (!porFiltro.has(nitido)) porFiltro.set(nitido, this.enviarTextura(im, w, h, nitido))
     const t = porFiltro.get(nitido)
     usadas.add(t)
-    return t.bind
+    return t
+  }
+
+  ligarTerreno (pesos, camadas, buffer, pixel) {
+    const entries = [pesos, ...camadas, this.filtrarPesos, this.filtros[Number(pixel)], { buffer }].map((resource, binding) => ({ binding, resource }))
+    return this.d.createBindGroup({ layout: this.estado.terreno, entries })
+  }
+
+  terrenoDe (m, o, usadas) {
+    const t = m.ter || (m.ter = TER.novo(129, 64))
+    const c = TER.dados(t)
+    let g = this.terrenos.get(t)
+    if (!g || g.n !== c.n) {
+      if (g) this.soltarTerreno(g)
+      const tex = this.d.createTexture({ size: [c.n, c.n], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
+      const buffer = this.d.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      g = { tex, buffer, view: tex.createView(), n: c.n }
+      this.terrenos.set(t, g)
+    }
+    if (g.c !== c || g.wv !== c.wv) {
+      const pesos = new Uint8Array(c.n * c.n * 4)
+      let i = 0
+      while (i < c.n * c.n) {
+        pesos[i * 4] = c.w[i * 3]
+        pesos[i * 4 + 1] = c.w[i * 3 + 1]
+        pesos[i * 4 + 2] = c.w[i * 3 + 2]
+        i++
+      }
+      this.d.queue.writeTexture({ texture: g.tex }, pesos, { bytesPerRow: c.n * 4 }, [c.n, c.n])
+      g.c = c
+      g.wv = c.wv
+    }
+    if (g.h !== t.h || g.tam !== t.tam || !g.geo) {
+      this.soltarGeometriaTerreno(g.geo)
+      g.geo = TER.geo(t)
+      g.h = t.h
+      g.tam = t.tam
+    }
+    const dados = new Float32Array(20)
+    dados[16] = c.n
+    const camadas = TER.CAMADAS.map((padrao, i) => {
+      const camada = t.cam?.[i] || padrao
+      dados.set([...R3D.hex(camada.cor), t.tam / Math.max(0.05, Number(camada.tam) || 4)], i * 4)
+      return this.texturaDe({ tex: camada.tex, nitido: !!o.pixel }, o, usadas).view
+    })
+    const pixel = !!o.pixel
+    if (!g.bind || pixel !== g.pixel || camadas.some((view, i) => view !== g.camadas[i])) {
+      g.bind = this.ligarTerreno(g.view, camadas, g.buffer, pixel)
+      g.pixel = pixel
+      g.camadas = camadas
+    }
+    this.d.queue.writeBuffer(g.buffer, 0, dados)
+    return g
+  }
+
+  soltarTerreno (g) {
+    this.soltarGeometriaTerreno(g.geo)
+    g.tex.destroy()
+    g.buffer.destroy()
   }
 
   lotes (o, C) {
     const porGeo = new Map()
     const usadas = new Set()
+    const terrenos = new Set()
     const transparentes = []
     for (const e of (o.extra || []).concat(o.ents)) {
       const m = e.c.mesh || this.guia(e, o)
       if (!m || e.hide || e.active === false) continue
-      const g = this.r.geoBase(m, o.assets, e).g
+      const terr = m.shape === 'terreno' ? this.terrenoDe(m, o, usadas) : null
+      if (terr) terrenos.add(m.ter)
+      const g = terr ? terr.geo : this.r.geoBase(m, o.assets, e).g
       const gpu = this.geometria(g, m.suave)
-      const textura = this.texturaDe(m, o, usadas)
+      const textura = this.texturaDe(m, o, usadas).bind
+      const terrenoBind = terr?.bind || this.semTerrenoBind
       const dupla = m.shape === 'plane' || m.shape === 'editavel'
       if ((m.alpha ?? 1) < 1 || m.texAlfa === 'suave' || m.texAlfa === 'somar') {
         const dist = ((e.x || 0) - C.eye[0]) ** 2 + ((e.y || 0) - C.eye[1]) ** 2 + ((e.z || 0) - C.eye[2]) ** 2
-        transparentes.push({ g: gpu, textura, sombra: m.sombra === false ? 0 : 1, ents: [[e, m]], misturar: m.texAlfa === 'somar' ? 2 : 1, dist, dupla })
+        transparentes.push({ g: gpu, textura, terrenoBind, sombra: m.sombra === false ? 0 : 1, ents: [[e, m]], misturar: m.texAlfa === 'somar' ? 2 : 1, dist, dupla })
         continue
       }
       if (!porGeo.has(gpu)) porGeo.set(gpu, new Map())
       const materiais = porGeo.get(gpu)
-      if (!materiais.has(textura)) materiais.set(textura, [[], []])
+      if (!materiais.has(textura)) materiais.set(textura, [[], [], terrenoBind])
       materiais.get(textura)[m.sombra === false ? 1 : 0].push([e, m])
+    }
+    for (const [id, g] of this.terrenos) if (!terrenos.has(id)) {
+      this.soltarTerreno(g)
+      this.terrenos.delete(id)
     }
     for (const [im, filtros] of this.texturas) {
       for (const [filtro, t] of filtros) if (!usadas.has(t)) {
@@ -658,10 +782,10 @@ class RuneRendererGPU {
       }
       if (!filtros.size) this.texturas.delete(im)
     }
-    const opacos = Array.from(porGeo, ([g, materiais]) => Array.from(materiais, ([textura, [sombra, semSombra]]) => {
+    const opacos = Array.from(porGeo, ([g, materiais]) => Array.from(materiais, ([textura, [sombra, semSombra, terrenoBind]]) => {
       const ents = sombra.concat(semSombra)
       const shape = ents[0][1].shape
-      return { g, textura, sombra: sombra.length, ents, dupla: shape === 'plane' || shape === 'editavel' }
+      return { g, textura, terrenoBind, sombra: sombra.length, ents, dupla: shape === 'plane' || shape === 'editavel' }
     })).flat()
     transparentes.sort((a, b) => b.dist - a.dist)
     return { opacos, transparentes }
@@ -986,6 +1110,7 @@ class RuneRendererGPU {
         opacos.setPipeline(pipelines[atual])
       }
       opacos.setBindGroup(2, l.textura)
+      opacos.setBindGroup(3, l.terrenoBind)
       opacos.setVertexBuffer(0, l.g.p)
       opacos.setVertexBuffer(1, l.g.n)
       opacos.setVertexBuffer(2, l.g.uv)
@@ -1022,11 +1147,7 @@ class RuneRendererGPU {
     let velhos = this.geos.size - Math.max(128, lotes.length)
     for (const [key, g] of this.geos) {
       if (velhos-- <= 0) break
-      this.geos.delete(key)
-      g.p.destroy()
-      g.n.destroy()
-      g.uv.destroy()
-      g.face.destroy()
+      this.soltarGeometria(key, g)
     }
   }
 
@@ -1070,18 +1191,15 @@ class RuneRendererGPU {
     this.cenaBuffer.destroy()
     this.sombra.destroy()
     this.branco.destroy()
+    this.semTerreno.destroy()
+    for (const g of this.terrenos.values()) this.soltarTerreno(g)
+    this.terrenos.clear()
     if (this.ceuBuffer) this.ceuBuffer.destroy()
     for (const filtros of this.texturas.values()) for (const t of filtros.values()) t.tex.destroy()
     this.texturas.clear()
     for (const p of this.passesRaios) if (p) p.buffer.destroy()
     for (const b of [this.instBuffer, this.indiceBuffer, this.comandos, this.tamanhos, this.planos]) if (b) b.destroy()
-    for (const g of this.geos.values()) {
-      g.p.destroy()
-      g.n.destroy()
-      g.uv.destroy()
-      g.face.destroy()
-    }
-    this.geos.clear()
+    for (const [chave, g] of this.geos) this.soltarGeometria(chave, g)
     if (this.blit) {
       const gl = this.r.gl
       gl.deleteProgram(this.blit.prog)
