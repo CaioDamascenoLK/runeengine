@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const versao = "1.30.4"
+const versao = "1.31.0"
 
 //go:embed pagina.html
 var pagina []byte

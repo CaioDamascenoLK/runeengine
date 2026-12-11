@@ -251,6 +251,7 @@ func tokenOK(r *http.Request) bool {
 
 func rotas() http.Handler {
 	m := http.NewServeMux()
+	m.HandleFunc("/rune/dialogo", rotaDialogo)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if !hostOK(r) || r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -452,7 +453,7 @@ func rotas() http.Handler {
 		if !ok {
 			return
 		}
-		b, err := io.ReadAll(io.LimitReader(r.Body, 1<<31))
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<31))
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
@@ -463,19 +464,30 @@ func rotas() http.Handler {
 				return
 			}
 		}
-		tmp := p + ".salvando"
-		if err := os.WriteFile(tmp, b, 0o644); err != nil {
-			http.Error(w, err.Error(), 500)
-			return
-		}
-		if err := os.Rename(tmp, p); err != nil {
-			os.Remove(tmp)
+		if err := gravarAtomico(p, b); err != nil {
 			http.Error(w, err.Error(), 500)
 			return
 		}
 		w.Write([]byte("ok"))
 	})
 	return m
+}
+
+func gravarAtomico(p string, b []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(p), ".rune-*.salvando")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(b)
+	fechar := f.Close()
+	if err != nil {
+		return err
+	}
+	if fechar != nil {
+		return fechar
+	}
+	return os.Rename(f.Name(), p)
 }
 
 func liberado(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -555,7 +567,13 @@ func ehPasta(b []byte) bool {
 	if n > 4096 {
 		n = 4096
 	}
-	return bytes.Contains(b[:n], []byte(`"rune-pasta"`))
+	if !bytes.Contains(b[:n], []byte(`"rune-pasta"`)) {
+		return false
+	}
+	var man struct {
+		Formato string `json:"format"`
+	}
+	return json.Unmarshal(b, &man) == nil && man.Formato == "rune-pasta"
 }
 
 func pastaDe(p string) string {
@@ -572,6 +590,17 @@ func pastaDe(p string) string {
 		primeira := strings.SplitN(rel, string(filepath.Separator), 2)[0]
 		if primeira != "recursos" && primeira != "cenas" && primeira != "codigo" {
 			continue
+		}
+		atual := raiz
+		for _, parte := range strings.Split(rel, string(filepath.Separator)) {
+			atual = filepath.Join(atual, parte)
+			fi, err := os.Lstat(atual)
+			if os.IsNotExist(err) {
+				return raiz
+			}
+			if err != nil || fi.Mode()&os.ModeSymlink != 0 {
+				return ""
+			}
 		}
 		return raiz
 	}

@@ -1,10 +1,16 @@
-RUNE ENGINE 1.30.5
+RUNE ENGINE 1.31.0
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.31.0
+- No launcher, abra e salve projetos com as janelas de arquivos do sistema.
+- Salvar como oferece arquivo .rune ou uma nova pasta com cenas, recursos
+  e código separados. Ctrl+S grava direto no local do projeto.
+- No Linux, a Rune usa Zenity ou KDialog quando disponível.
 
 NOVO NA 1.30.5
 - A barra de Objetos atualiza imediatamente ao apagar objetos da cena,

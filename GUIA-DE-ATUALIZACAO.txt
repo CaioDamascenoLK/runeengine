@@ -1,3 +1,8 @@
+1.31.0 | PROJETOS NO LAUNCHER
+A abertura e o Salvar como usam o seletor de arquivos do sistema.
+Para salvar como pasta, escolha a pasta que vai receber a nova subpasta.
+Projetos .rune antigos e pastas existentes continuam disponíveis no menu Arquivo.
+
 1.29.0 — Depurador visual de Runas
 Em Runas > Diagrama, ative Depurar fios. F5 inicia a cena. Selecione a instância no menu para observar valores e conexões durante o jogo.
 
