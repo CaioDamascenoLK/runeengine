@@ -1,10 +1,14 @@
-RUNE ENGINE 1.32.15
+RUNE ENGINE 1.32.16
 ===================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.16
+- Jardim Noturno pode ser jogado acima da água em WebGPU, com o céu e as
+  árvores refletidos no lago, as carpas, a neblina e os efeitos de luz.
 
 NOVO NA 1.32.15
 - Vaga-lumes, pétalas, folhas e poeira na luz também desenham em WebGPU.
