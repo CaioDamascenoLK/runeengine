@@ -362,6 +362,7 @@ const VIEW = {
   },
   draw2 () {
     this.cv3.style.display = 'none'
+    this.r3?.sincronizarCanvas()
     const g = this.g
     const d = this.dpr
     const s = scene()
@@ -640,7 +641,7 @@ const VIEW = {
   },
   draw3 () {
     if (!this.r3) {
-      this.r3 = new R.R3D.Renderer(this.cv3)
+      this.r3 = new R.R3D.Renderer(this.cv3, { continuo: () => { this.dirty = true } })
       if (!this.r3.ok) toast('Este navegador não tem WebGL, então a vista 3D não aparece.', 'err', 6000)
     }
     this.cv3.style.display = ''
@@ -655,7 +656,8 @@ const VIEW = {
     const parts = s.ents.filter(e => e.c.particles && e.active !== false && e.layer !== 'ui').map(e => [e, this.pst(e)])
     const viz = this.vizinhas3(s)
     const cl3 = this.climaOpEd(s)
-    if (this.r3.ok) this.r3.render({ scene: s, cam: { eye, target: c.t, fov: c.fov || 55 }, ents: viz.length ? ents.concat(viz) : ents, viva: k => this.vivaEd(k), chuva: this.chuvaOpEd(s), clima: cl3, noite: cl3 ? cl3.noite : undefined, agua: R.aguaOp(s.ents.find(e => e.c.agua && e.active !== false) || null), assets: ED.A, grid: this.gradeVisivel(), editor: true, sel: GRUPO.contorno3(), pixel: ED.P.pixel, aspect: ED.P.w / ED.P.h, hitboxes: this.tool === 'hitbox', hitBox: e => R.hitBox(e, true, ED.A), hitForma: e => R.hitForma(e, ED.A), parts, look: R.partLook, liq: s.ents.filter(e => e.c.liquido && e.active !== false && e.layer !== 'ui').map(e => [e, this.lqs(e)]), liqs: R.LIQS, extra: s.ents.filter(e => e.c.mole && e.active !== false && e.layer !== 'ui').map(e => R.clothEnt(e, this.c3s(e))).concat(TER.extras(s.ents)).concat(this.peixesEd(s)).concat(s.ents.some(e => e.c.sprite3d) ? R.sprite3dExtras(s.ents.filter(e => e.layer !== 'ui'), eye, performance.now() / 1000, ED.A) : []), skins: OSSO.skins(ents), time: performance.now() / 1000 })
+    const filtroComposto = !ED.playing && !!selEnt()?.c.filtroTela
+    if (this.r3.ok) this.r3.render({ scene: s, filtroComposto, cam: { eye, target: c.t, fov: c.fov || 55 }, ents: viz.length ? ents.concat(viz) : ents, viva: k => this.vivaEd(k), chuva: this.chuvaOpEd(s), clima: cl3, noite: cl3 ? cl3.noite : undefined, agua: R.aguaOp(s.ents.find(e => e.c.agua && e.active !== false) || null), assets: ED.A, grid: this.gradeVisivel(), editor: true, sel: GRUPO.contorno3(), pixel: ED.P.pixel, aspect: ED.P.w / ED.P.h, hitboxes: this.tool === 'hitbox', hitBox: e => R.hitBox(e, true, ED.A), hitForma: e => R.hitForma(e, ED.A), parts, look: R.partLook, liq: s.ents.filter(e => e.c.liquido && e.active !== false && e.layer !== 'ui').map(e => [e, this.lqs(e)]), liqs: R.LIQS, extra: s.ents.filter(e => e.c.mole && e.active !== false && e.layer !== 'ui').map(e => R.clothEnt(e, this.c3s(e))).concat(TER.extras(s.ents)).concat(this.peixesEd(s)).concat(s.ents.some(e => e.c.sprite3d) ? R.sprite3dExtras(s.ents.filter(e => e.layer !== 'ui'), eye, performance.now() / 1000, ED.A) : []), skins: OSSO.skins(ents), time: performance.now() / 1000 })
     const g = this.g
     const d = this.dpr
     g.setTransform(1, 0, 0, 1, 0, 0)
@@ -1630,7 +1632,7 @@ const VIEW = {
         const cv = document.createElement('canvas')
         cv.width = w
         cv.height = h
-        r = new R.R3D.Renderer(cv)
+        r = new R.R3D.Renderer(cv, { webgl: true })
         this.vgR.set(k, r)
       }
       if (r.ok) {

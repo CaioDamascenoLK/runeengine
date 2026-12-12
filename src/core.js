@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.19'
+  const VERSION = '1.32.20'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -7060,6 +7060,7 @@ function aoClicar (e) {
         if (c.width !== iw) c.width = iw
         if (c.height !== ih) c.height = ih
       }
+      this.r3?.sincronizarCanvas()
       this.k = iw / this.W
       this.cssK = cw / this.W
       if (this.uiHost) {
@@ -7867,8 +7868,9 @@ function aoClicar (e) {
       this.desembutir()
       this.is3D = this.scene.mode === '3d'
       this.c3.style.display = this.is3D ? '' : 'none'
+      this.r3?.sincronizarCanvas()
       if (this.is3D && !this.r3) {
-        this.r3 = new R3D.Renderer(this.c3)
+        this.r3 = new R3D.Renderer(this.c3, { continuo: true })
         if (!this.r3.ok) this.err('Este navegador não tem WebGL, então o 3D não aparece.')
       }
       this.cam = this.layers[0].cam
@@ -10538,7 +10540,7 @@ function aoClicar (e) {
       const meio = cardumeMeio(e, this.ents, this.assets)
       let gpu = this.cardumesGPU?.get(e)
       const estado = RUNE_WEBGPU.estado
-      const usarGPU = this.r3?.backend === 'webgpu' && estado && c.on !== false && !c.modelo && Number(c.quantidade) > 200
+      const usarGPU = (!e._L || e._L === this.layers[0]) && this.r3?.backend === 'webgpu' && estado && c.on !== false && !c.modelo && Number(c.quantidade) > 200
       if (!usarGPU) {
         gpu?.liberar()
         this.cardumesGPU?.delete(e)
@@ -10555,7 +10557,8 @@ function aoClicar (e) {
           gpu = new RuneCardumeGPU(estado.device)
           this.cardumesGPU.set(e, gpu)
         }
-        gpu.passo(e, st, dt, meio)
+        if (!this.r3.gpu?.concluido) gpu.passo(e, st, dt, meio)
+        gpu.sincronizar(st)
       } catch (err) {
         gpu?.liberar()
         st.t -= dt
@@ -11167,8 +11170,10 @@ function aoClicar (e) {
           antes = null
         }
       }
-      if (cv.parentNode !== alvo || (antes && cv.nextSibling !== antes)) {
-        if (cv === this.c3 && !this.c3Lugar) this.c3Lugar = { pai: cv.parentNode, prox: cv.nextSibling, css: cv.getAttribute('style') || '' }
+      const gpu = cv === this.c3 ? this.r3?.gpu?.cv : null
+      const proximo = gpu && gpu.previousSibling === cv ? gpu.nextSibling : cv.nextSibling
+      if (cv.parentNode !== alvo || (antes && proximo !== antes)) {
+        if (cv === this.c3 && !this.c3Lugar) this.c3Lugar = { pai: cv.parentNode, prox: proximo, css: cv.getAttribute('style') || '' }
         alvo.insertBefore(cv, antes)
       }
       if (!cv.classList.contains('rune-embutido') || cv.style.getPropertyPriority('width') !== 'important') {
@@ -11337,7 +11342,13 @@ function aoClicar (e) {
       const ce = world.find(x => x.c.chuva && x.c.chuva.modo === 'mundo' && x._ch && x.active !== false)
       const ae = world.find(x => x.c.agua && x.active !== false && x.c.agua.on !== false)
       const peixes = []
-      for (const x of world) if (x.c.cardume && x._cd) for (const p of cardumeExtras(x, x._cd)) peixes.push(p)
+      const cardumes = []
+      for (const x of world) {
+        if (!x.c.cardume || !x._cd) continue
+        const gpu = this.cardumesGPU?.get(x)
+        if (gpu?.n && !gpu.encerrado) cardumes.push([x, gpu])
+        else peixes.push(...cardumeExtras(x, x._cd))
+      }
       const s3 = world.some(x => x.c.sprite3d) ? sprite3dExtras(world, [cam.x || 0, cam.y || 0, cam.z || 0], this.t, this.assets) : []
       const fte = world.find(x => x.c.filtroTela && x.active !== false && x.c.filtroTela.on !== false)
       const fpr = fte ? filtroParams(fte.c.filtroTela, 0, this.t) : null
@@ -11345,7 +11356,8 @@ function aoClicar (e) {
       const cle = world.find(x => x.c.clima && x._cl && x.active !== false && x.c.clima.on !== false)
       const clo = cle ? climaOp(cle, cle._cl, this.t) : null
       const chc = !ce && cle && cle._cl.cfg ? chuvaOp(cle._cl.cfg, cle._cl.ch, this.t) : null
-      return { retro, clima: clo, noite: clo ? clo.noite : undefined, agua: ae ? aguaOp(ae) : null, peixes, chuva: ce ? chuvaOp(ce.c.chuva, ce._ch, this.t) : chc, viva: this.vivaFn || (this.vivaFn = k => this.texViva(k)), ents: world, assets: this.assets, cam, scene: L.scene, pixel: this.P.pixel, time: this.t, transparent: !base, look: partLook, parts: world.filter(e => e._pt && e.c.particles && e.active !== false).map(e => [e, e._pt]), liq: world.filter(e => e._lq && e.c.liquido && e.active !== false).map(e => [e, e._lq]), liqs: LIQS, extra: world.filter(e => e._c3 && e.c.mole && e.active !== false).map(e => clothEnt(e, e._c3)).concat(TER.extras(world)).concat(this.marcas && L === (this.layers.find(x => x.is3D) || null) ? Array.from(this.marcas.values()) : []).concat(peixes).concat(s3), skins: new Map(world.filter(e => e._skin && e.c.esqueleto && e.active !== false).map(e => [e, e._skin])) }
+      const filtroComposto = base && (!!this.filtroEmUso() || this.surto?.k > 0)
+      return { retro, filtroComposto, clima: clo, noite: clo ? clo.noite : undefined, agua: ae ? aguaOp(ae) : null, cardumes, chuva: ce ? chuvaOp(ce.c.chuva, ce._ch, this.t) : chc, viva: this.vivaFn || (this.vivaFn = k => this.texViva(k)), ents: world, assets: this.assets, cam, scene: L.scene, pixel: this.P.pixel, time: this.t, transparent: !base, look: partLook, parts: world.filter(e => e._pt && e.c.particles && e.active !== false).map(e => [e, e._pt]), liq: world.filter(e => e._lq && e.c.liquido && e.active !== false).map(e => [e, e._lq]), liqs: LIQS, extra: world.filter(e => e._c3 && e.c.mole && e.active !== false).map(e => clothEnt(e, e._c3)).concat(TER.extras(world)).concat(this.marcas && L === (this.layers.find(x => x.is3D) || null) ? Array.from(this.marcas.values()) : []).concat(peixes).concat(s3), skins: new Map(world.filter(e => e._skin && e.c.esqueleto && e.active !== false).map(e => [e, e._skin])) }
     }
     navSig () {
       if (this._navSigT !== undefined && this.t - this._navSigT < 0.5) return this._navSigV
@@ -11716,7 +11728,7 @@ function aoClicar (e) {
         const cv = document.createElement('canvas')
         cv.width = w
         cv.height = h
-        r = new R3D.Renderer(cv)
+        r = new R3D.Renderer(cv, { webgl: true })
         this.r3v.set(k, r)
       }
       if (!r.ok) return null
@@ -11759,8 +11771,11 @@ function aoClicar (e) {
         st.cv.runeVersao = (st.cv.runeVersao || 0) + 1
       }
     }
+    filtroEmUso () {
+      return this.ents.find(x => x._alive && x.active !== false && x.c.filtroTela && x.c.filtroTela.on !== false)
+    }
     filtroDesenha () {
-      const e = this.ents.find(x => x._alive && x.active !== false && x.c.filtroTela && x.c.filtroTela.on !== false)
+      const e = this.filtroEmUso()
       let s = 0
       if (this.surto) {
         s = this.surto.k * (1 - (this.t - this.surto.t0) / this.surto.dur)
@@ -11774,6 +11789,7 @@ function aoClicar (e) {
           this.cf.style.display = 'none'
           this.c2.style.opacity = ''
           this.c3.style.opacity = ''
+          this.r3?.sincronizarCanvas()
         }
         return
       }
@@ -11794,6 +11810,7 @@ function aoClicar (e) {
       b.display = ''
       if (this.c2.style.opacity !== '0') this.c2.style.opacity = '0'
       if (this.c3.style.opacity !== '0') this.c3.style.opacity = '0'
+      this.r3?.sincronizarCanvas()
       const tela = this.vigiaTela && this.vigiaTelaCv()
       this.filtroGL.desenha(this.is3D && this.r3 && !tela ? this.c3 : null, this.c2, filtroParams(e ? e.c.filtroTela : null, s, this.t), null, this.H)
     }

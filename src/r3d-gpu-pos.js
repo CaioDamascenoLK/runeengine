@@ -207,7 +207,7 @@ class RunePostGPU {
     pass.end()
   }
 
-  render (cmd, alvo, perfil, tempo) {
+  render (cmd, alvo, destino, perfil, tempo) {
     const dados = this.configuracao(perfil, alvo.w, alvo.h, tempo)
     this.d.queue.writeBuffer(this.uniforme, 0, dados)
     let bloom = [this.branco, this.branco]
@@ -228,7 +228,7 @@ class RunePostGPU {
       aplicar(5, longe[1], longe[0])
       bloom = [this.vista(perto[0]), this.vista(longe[0])]
     }
-    this.passe(cmd, this.composicao, alvo.cor, alvo.saida, bloom)
+    this.passe(cmd, this.composicao, alvo.cor, destino, bloom)
   }
 
   liberar () {

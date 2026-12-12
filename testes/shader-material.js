@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function testar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -48,11 +48,9 @@ async function testar () {
       await RUNE_WEBGPU.validarMaterial(e.c.shader.wgsl)
       R.R3D.opc.backend = 'webgpu'
       r.render(cena)
-      await r.gpu?.pendente
       r.render(cena)
       const gpu = pixel()
       const backend = r.backend
-      await r.gpu?.pendente
       r.liberar()
       return { gl, glErros, glInvalido, gpu, backend, gpuErros, gpuInvalido, errosGPU }
     })

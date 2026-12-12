@@ -1105,12 +1105,11 @@ async function thumb3D (s, cv) {
     r.render({ scene: sc, cam: { eye: v.eye, target: v.target, fov: v.fov }, ents, assets: { img: {}, meta: {}, model: {} }, time: 3.5, look: R.partLook, parts })
     const g = cv.getContext('2d')
     g.setTransform(1, 0, 0, 1, 0, 0)
-    g.drawImage(off, 0, 0)
+    g.drawImage(await r.capturar(), 0, 0)
   } catch (err) {
     console.warn(err)
   }
-  const ext = r.gl.getExtension('WEBGL_lose_context')
-  if (ext) ext.loseContext()
+  r.liberar()
 }
 
 function sampleCard (o) {

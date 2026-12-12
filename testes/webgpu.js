@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function rodar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -31,16 +31,23 @@ async function rodar () {
         cam: { eye: [2, 2, 6], target: [0, 0.4, 0], fov: 48 },
         scene: { bg: '#181222', ambient: '#424047', sun: { power: 0.65 } }
       }
-      const pixels = () => {
-        const v = new Uint8Array(cv.width * cv.height * 4)
-        r.gl.readPixels(0, 0, cv.width, cv.height, r.gl.RGBA, r.gl.UNSIGNED_BYTE, v)
+      const pixels = async (render = r) => {
+        const foto = await render.capturar()
+        const origem = foto.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
+        const v = new Uint8Array(origem.length)
+        const linha = cv.width * 4
+        let y = 0
+        while (y < cv.height) {
+          v.set(origem.subarray(y * linha, (y + 1) * linha), (cv.height - 1 - y) * linha)
+          y++
+        }
         return v
       }
       const erros = []
       R.R3D.opc.backend = 'webgl2'
       r.render(o)
-      const gl = pixels()
-      const glPng = cv.toDataURL()
+      const gl = await pixels()
+      const glPng = (await r.capturar()).toDataURL()
       R.R3D.opc.backend = 'webgpu'
       if (!estado) {
         r.render(o)
@@ -49,13 +56,11 @@ async function rodar () {
       estado.device.addEventListener('uncapturederror', ev => erros.push(ev.error.message))
       const renderGPU = async op => {
         r.render(op)
-        await r.gpu?.pendente
-        r.render(op)
       }
       await renderGPU(o)
       const gpuBackend = r.backend
-      const gpu = pixels()
-      const gpuPng = cv.toDataURL()
+      const gpu = await pixels()
+      const gpuPng = (await r.capturar()).toDataURL()
       const lotes = r.gpu?.contagemLotes
       let diff = 0
       let mudou = 0
@@ -70,13 +75,11 @@ async function rodar () {
       const s = { ...o, ents: [piso, ...a, sol], scene: { ...o.scene, sun: { power: 0 } } }
       a[0].c.mesh.sombra = true
       await renderGPU(s)
-      const comSombra = pixels()
+      const comSombra = await pixels()
       a[0].c.mesh.sombra = false
-      await r.gpu?.pendente
       await renderGPU(s)
-      const semSombra = pixels()
+      const semSombra = await pixels()
       const sombra = comSombra.reduce((n, p, i) => n + (p + 12 < semSombra[i] ? 1 : 0), 0)
-      await r.gpu?.pendente
       const img = document.createElement('canvas')
       img.width = img.height = 64
       const ctx = img.getContext('2d')
@@ -98,16 +101,15 @@ async function rodar () {
       const comparar = async () => {
         R.R3D.opc.backend = 'webgl2'
         r.render(pintura)
-        const a = pixels()
-        const glPng = cv.toDataURL()
+        const a = await pixels()
+        const glPng = (await r.capturar()).toDataURL()
         R.R3D.opc.backend = 'webgpu'
         await renderGPU(pintura)
-        const b = pixels()
-        await r.gpu?.pendente
+        const b = await pixels()
         const quadrantes = [[105, 100], [105, 60], [135, 60]].map(([x, y]) => (y * cv.width + x) * 4)
         const amostras = quadrantes.map(i => Array.from(b.slice(i, i + 3)))
         const desvio = Math.max(...quadrantes.flatMap(i => [0, 1, 2].map(k => Math.abs(a[i + k] - b[i + k]))))
-        return { amostras, desvio, backend: r.backend, glPng, gpuPng: cv.toDataURL() }
+        return { amostras, desvio, backend: r.backend, glPng, gpuPng: (await r.capturar()).toDataURL() }
       }
       const opaca = await comparar()
       depois.z = 0.18
@@ -119,7 +121,6 @@ async function rodar () {
       const aditiva = await comparar()
       r.render({ ...o, scene: { ...o.scene, oclusao: true } })
       const fallback = r.backend
-      await r.gpu?.pendente
       r.liberar()
       const medidas = await BENCH.medirOpacos()
       let recorte = null
@@ -131,7 +132,6 @@ async function rodar () {
         }).concat(depois) }
         const outro = new R.R3D.Renderer(cv.cloneNode())
         outro.render(c)
-        await outro.gpu?.pendente
         const gpu = outro.gpu
         const b = estado.device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })
         const cmd = estado.device.createCommandEncoder()
@@ -141,11 +141,10 @@ async function rodar () {
         const indiretos = Array.from(new Uint32Array(b.getMappedRange()))
         b.unmap()
         b.destroy()
-        const cortado = gpu.quadro.pixels.slice()
+        const cortado = await pixels(outro)
         c.semFrustum = true
         outro.render(c)
-        await gpu.pendente
-        const direto = gpu.quadro.pixels
+        const direto = await pixels(outro)
         const diff = cortado.reduce((n, v, i) => n + Math.abs(v - direto[i]), 0) / cortado.length
         outro.liberar()
         recorte = { indiretos, diff }
@@ -153,7 +152,6 @@ async function rodar () {
           ents: [[-1.2, 0], [0, -7], [8, -40], [100, 0]].map(([x, z], i) => ({ ...e('lod-' + i, x, 0, '#c8e4dd', 'sphere'), z })) }
         const lodRenderer = new R.R3D.Renderer(cv.cloneNode())
         lodRenderer.render(p)
-        await lodRenderer.gpu?.pendente
         const leituraLOD = estado.device.createBuffer({ size: 48, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })
         const leituraCmd = estado.device.createCommandEncoder()
         leituraCmd.copyBufferToBuffer(lodRenderer.gpu.comandos, 0, leituraLOD, 0, 48)
