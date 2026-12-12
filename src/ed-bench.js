@@ -627,8 +627,7 @@ const BENCH = {
         R.R3D.opc.backend = modo
         const quadro = async () => {
           r.render(cena)
-          if (r.backend === 'webgpu') await estado.device.queue.onSubmittedWorkDone()
-          else r.gl.finish()
+          await r.aguardarQuadro()
         }
         await quadro()
         if (r.backend !== modo) continue

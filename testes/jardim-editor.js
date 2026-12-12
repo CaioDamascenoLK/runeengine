@@ -32,7 +32,8 @@ async function testar () {
       const enquadramentos = [
         { yaw: 32, pitch: 30, dist: 15, t: [0, 0.5, 0] },
         { yaw: 18, pitch: 8, dist: 8, t: [0, 0.4, -1.1] },
-        { yaw: 140, pitch: 12, dist: 12, t: [0, 0.6, -1.1] }
+        { yaw: 140, pitch: 12, dist: 12, t: [0, 0.6, -1.1] },
+        { yaw: 82, pitch: 29, dist: 24, t: [-0.1, 0.05, -2.2] }
       ]
       const quadros = []
       for (const c of enquadramentos) {
@@ -73,7 +74,7 @@ async function testar () {
       assert.ok(quadro.azul > 120 && quadro.preto < 90, JSON.stringify(dados.quadros))
     }
     if (process.env.RUNE_CAPTURA) await page.screenshot({ path: process.env.RUNE_CAPTURA, animations: 'disabled' })
-    console.log('Jardim Noturno no editor com lago, grade, seleção e colisores em três ângulos.', dados.quadros)
+    console.log('Jardim Noturno no editor com lago, grade, seleção e colisores em quatro ângulos.', dados.quadros)
   } finally {
     await browser.close()
   }

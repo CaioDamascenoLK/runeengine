@@ -4848,6 +4848,24 @@ void main() {
       if (cv.width && cv.height) foto.getContext('2d').drawImage(cv, 0, 0)
       return foto
     }
+    async aguardarQuadro () {
+      if (this.backend === 'webgpu' && this.gpu) return this.gpu.d.queue.onSubmittedWorkDone()
+      const gl = this.gl
+      if (!this.v2) return gl?.finish()
+      const sinal = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      if (!sinal) throw new Error('A WebGL2 não conseguiu criar a barreira de conclusão')
+      gl.flush()
+      try {
+        let estado = gl.clientWaitSync(sinal, 0, 0)
+        while (estado === gl.TIMEOUT_EXPIRED) {
+          await new Promise(r => setTimeout(r, 0))
+          estado = gl.clientWaitSync(sinal, 0, 0)
+        }
+        if (estado === gl.WAIT_FAILED) throw new Error('A WebGL2 perdeu a barreira de conclusão')
+      } finally {
+        gl.deleteSync(sinal)
+      }
+    }
     renderGPU (o) {
       if (this.soGL || R3D_OPC.backend === 'webgl2' || this.gpuFalhou || !RuneRendererGPU.compativel(this, o)) return false
       SOL_OV = null

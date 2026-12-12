@@ -583,7 +583,9 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   vezes por segundo enquanto o cardume está ativo.
 - `testes/apresentacao-webgpu.js` conta as chamadas de leitura e upload no
   quadro normal e na captura. O teste do Jardim no editor cobre a seleção
-  em três câmeras. Os testes SwiftShader ativam Vulkan para a apresentação
+  em quatro câmeras. A medição separa o envio dos comandos da conclusão
+  do desenho. Usa a fila no WebGPU e `fenceSync` no WebGL2, sem ler pixels
+  durante a medição. Os testes SwiftShader ativam Vulkan para a apresentação
   do canvas no Chromium.
 
 ## 13. Checklist antes de entregar

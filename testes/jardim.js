@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function rodar (modo) {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage({ viewport: { width: 640, height: 400 } })
     const erros = []
@@ -93,8 +93,7 @@ async function rodar (modo) {
         const t = performance.now()
         r3.render(op)
         cpu.push(performance.now() - t)
-        if (r3.backend === 'webgpu') await r3.gpu.d.queue.onSubmittedWorkDone()
-        else r3.gl.finish()
+        await r3.aguardarQuadro()
         duracoes.push(performance.now() - t)
       }
       const mediana = medidas => {
@@ -124,17 +123,20 @@ async function rodar (modo) {
     const { amostras, png, ...resumo } = resultado
     if (process.env.RUNE_CAPTURA_METRICA) await writeFile(process.env.RUNE_CAPTURA_METRICA + '-' + modo + '.png', Buffer.from(png.split(',')[1], 'base64'))
     console.log('Jardim Noturno abriu', JSON.stringify(resumo))
-    return amostras
+    return resultado
   } finally {
     await browser.close()
   }
 }
 async function testar () {
   const modos = process.env.RUNE_TESTE_BACKEND ? [process.env.RUNE_TESTE_BACKEND] : ['webgl2', 'webgpu']
-  const amostras = []
-  for (const modo of modos) amostras.push(await rodar(modo))
-  if (amostras.length === 2 && amostras[1]) {
-    const a = amostras[0], b = amostras[1]
+  const medidos = []
+  for (const modo of modos) medidos.push(await rodar(modo))
+  if (medidos.length === 2 && medidos[1]) {
+    const [gl, gpu] = medidos
+    const a = gl.amostras, b = gpu.amostras
+    const razao = gpu.medianaMs / gl.medianaMs
+    console.log('Jardim Noturno, tempo WebGPU dividido pelo WebGL2:', Math.round(razao * 100) / 100)
     const desvio = a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length
     assert.ok(desvio < 37, 'Diferença média RGB do Jardim Noturno: ' + desvio)
     console.log('Jardim Noturno, diferença média RGB entre os backends:', desvio)
