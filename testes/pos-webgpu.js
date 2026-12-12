@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function testar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -31,14 +31,17 @@ async function testar () {
       }
       const render = async modo => {
         Rune.R3D.opc.backend = modo
-        await r.gpu?.pendente
-        if (r.gpu) r.gpu.quadro = null
         r.render(o)
-        await r.gpu?.pendente
-        if (modo === 'webgpu') r.render(o)
         if (r.backend !== modo) throw new Error('Renderizador ' + r.backend + ' no lugar de ' + modo)
-        const v = new Uint8Array(cv.width * cv.height * 4)
-        r.gl.readPixels(0, 0, cv.width, cv.height, r.gl.RGBA, r.gl.UNSIGNED_BYTE, v)
+        const foto = await r.capturar()
+        const origem = foto.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
+        const v = new Uint8Array(origem.length)
+        const linha = cv.width * 4
+        let y = 0
+        while (y < cv.height) {
+          v.set(origem.subarray(y * linha, (y + 1) * linha), (cv.height - 1 - y) * linha)
+          y++
+        }
         return v
       }
       const pos = (x, y) => (y * cv.width + x) * 4
@@ -56,17 +59,16 @@ async function testar () {
       o.scene.visual.bloom = 0.95
       o.scene.visual.limite = 0.8
       const bloom = await render('webgpu')
-      const png = cv.toDataURL()
+      const png = (await r.capturar()).toDataURL()
       const bloomGL = await render('webgl2')
       const halo = (a, b) => [pos(110, 66), pos(114, 66), pos(120, 66)].map(i => a[i] - b[i])
       o.scene.visual = { perfil: 'retro', grao: 0, bloom: 0, pixel: 6, posterizar: 12, vinheta: 0 }
       const glRetro = await render('webgl2')
       const gpuRetro = await render('webgpu')
-      const pngRetro = cv.toDataURL()
+      const pngRetro = (await r.capturar()).toDataURL()
       const retro = gpuRetro.reduce((n, v, i) => n + Math.abs(v - glRetro[i]), 0) / gpuRetro.length
       const marco = pos(111, 68)
       const diferente = Math.abs(base[marco] - gpuRetro[marco])
-      await r.gpu?.pendente
       r.liberar()
       return { tonemap, halo: halo(bloom, base), haloGL: halo(bloomGL, baseGL), retro, diferente, erros, png, pngRetro }
     })

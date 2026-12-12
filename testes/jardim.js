@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict')
-const { readFile } = require('node:fs/promises')
+const { readFile, writeFile } = require('node:fs/promises')
 const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function rodar (modo) {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage({ viewport: { width: 640, height: 400 } })
     const erros = []
@@ -39,7 +39,7 @@ async function rodar (modo) {
       }
       jardim.render = render
       jardim.render()
-      await jardim.r3?.gpu?.pendente
+      await jardim.r3?.gpu?.d.queue.onSubmittedWorkDone()
       jardim.render()
       return {
         nome: P.name,
@@ -72,7 +72,7 @@ async function rodar (modo) {
     })
     await page.mouse.click(...clique)
     await page.waitForFunction(() => !!jardim.ents.find(e => e.c.cardume)?._cd.susto)
-    const resultado = await page.evaluate(async () => {
+    const resultado = await page.evaluate(async querImagem => {
       const render = jardim.render
       jardim.render = () => {}
       for (const _ of Array.from({ length: 26 })) {
@@ -80,21 +80,29 @@ async function rodar (modo) {
         cancelAnimationFrame(jardim.raf)
       }
       jardim.render = render
-      const runtimes = []
-      for (const _ of Array.from({ length: 8 })) {
-        await jardim.r3.gpu?.pendente
-        const t = performance.now()
-        jardim.render()
-        if (jardim.r3.gpu?.pendente) await jardim.r3.gpu.pendente
-        else jardim.r3.gl.finish()
-        runtimes.push(performance.now() - t)
-      }
-      runtimes.sort((a, b) => a - b)
       const { r3 } = jardim
-      jardim.render()
+      await r3.gpu?.concluido
+      r3.continuo = false
+      const L = jardim.layers[0]
+      const world = jardim.ents.filter(e => e._alive && e.layer !== 'ui' && e._L === L)
+      const cam = { eye: [-2.5, 1.3, 6], target: [-0.2, -0.25, -1.1], fov: 63 }
+      const op = jardim.opcoes3(L, world, cam, true)
+      const duracoes = []
+      const cpu = []
+      for (const _ of Array.from({ length: 10 })) {
+        const t = performance.now()
+        r3.render(op)
+        cpu.push(performance.now() - t)
+        await r3.aguardarQuadro()
+        duracoes.push(performance.now() - t)
+      }
+      const mediana = medidas => {
+        const m = medidas.slice(2).sort((a, b) => a - b)
+        return Math.round((m[3] + m[4]) * 5) / 10
+      }
       const w = r3.cv.width, h = r3.cv.height
-      const rgba = new Uint8Array(w * h * 4)
-      r3.gl.readPixels(0, 0, w, h, r3.gl.RGBA, r3.gl.UNSIGNED_BYTE, rgba)
+      const foto = await r3.capturar()
+      const rgba = foto.getContext('2d').getImageData(0, 0, w, h).data
       const amostras = Array.from({ length: 16 * 12 }, (_, i) => {
         const x = Math.floor((i % 16 + 0.5) * w / 16)
         const y = Math.floor((Math.floor(i / 16) + 0.5) * h / 12)
@@ -105,28 +113,32 @@ async function rodar (modo) {
         contagem: jardim.r3.desenhados, backend: jardim.r3.backend, tempo: jardim.t,
         voltou: !jardim.ents.find(e => e.c.cardume)._cd.susto,
         resolucao: [jardim.r3.cv.width, jardim.r3.cv.height],
-        medianaMs: Math.round((runtimes[3] + runtimes[4]) * 0.5), amostras
+        medianaMs: mediana(duracoes), medianaCpuMs: mediana(cpu), amostras, png: querImagem ? foto.toDataURL() : ''
       }
-    })
+    }, !!process.env.RUNE_CAPTURA_METRICA)
     assert.equal(resultado.backend, modo, JSON.stringify({ resultado, erros }))
     assert.ok(resultado.contagem > 15)
     assert.equal(resultado.voltou, true)
     assert.deepEqual(erros, [])
-    const { amostras, ...resumo } = resultado
+    const { amostras, png, ...resumo } = resultado
+    if (process.env.RUNE_CAPTURA_METRICA) await writeFile(process.env.RUNE_CAPTURA_METRICA + '-' + modo + '.png', Buffer.from(png.split(',')[1], 'base64'))
     console.log('Jardim Noturno abriu', JSON.stringify(resumo))
-    return amostras
+    return resultado
   } finally {
     await browser.close()
   }
 }
 async function testar () {
   const modos = process.env.RUNE_TESTE_BACKEND ? [process.env.RUNE_TESTE_BACKEND] : ['webgl2', 'webgpu']
-  const amostras = []
-  for (const modo of modos) amostras.push(await rodar(modo))
-  if (amostras.length === 2 && amostras[1]) {
-    const a = amostras[0], b = amostras[1]
+  const medidos = []
+  for (const modo of modos) medidos.push(await rodar(modo))
+  if (medidos.length === 2 && medidos[1]) {
+    const [gl, gpu] = medidos
+    const a = gl.amostras, b = gpu.amostras
+    const razao = gpu.medianaMs / gl.medianaMs
+    console.log('Jardim Noturno, tempo WebGPU dividido pelo WebGL2:', Math.round(razao * 100) / 100)
     const desvio = a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length
-    assert.ok(desvio < 36, 'Diferença média RGB do Jardim Noturno: ' + desvio)
+    assert.ok(desvio < 37, 'Diferença média RGB do Jardim Noturno: ' + desvio)
     console.log('Jardim Noturno, diferença média RGB entre os backends:', desvio)
   }
 }

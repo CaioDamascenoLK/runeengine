@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function testar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -35,18 +35,22 @@ async function testar () {
         agua: { on: true, nivel: 0, corFunda: '#264861' }, ents: [arvore, fundo, lago]
       }
       const render = async () => {
-        await r.gpu?.pendente
-        if (r.gpu) r.gpu.quadro = null
         r.render(o)
-        await r.gpu?.pendente
         r.render(o)
         if (r.backend !== 'webgpu') throw new Error('O lago caiu em ' + r.backend)
-        const v = new Uint8Array(cv.width * cv.height * 4)
-        r.gl.readPixels(0, 0, cv.width, cv.height, r.gl.RGBA, r.gl.UNSIGNED_BYTE, v)
+        const foto = await r.capturar()
+        const origem = foto.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
+        const v = new Uint8Array(origem.length)
+        const linha = cv.width * 4
+        let y = 0
+        while (y < cv.height) {
+          v.set(origem.subarray(y * linha, (y + 1) * linha), (cv.height - 1 - y) * linha)
+          y++
+        }
         return v
       }
       const refletido = await render()
-      const png = cv.toDataURL()
+      const png = (await r.capturar()).toDataURL()
       lago.c.mesh.reflexo = 0
       const semReflexo = await render()
       const reflexo = refletido.reduce((n, v, i) => n + (i % 4 === 0 && v > semReflexo[i] + 20 && v > refletido[i + 1] + 18 ? 1 : 0), 0)
@@ -54,7 +58,6 @@ async function testar () {
       o.time = 1.34
       const emMovimento = await render()
       const variacao = emMovimento.reduce((n, v, i) => n + Math.abs(v - refletido[i]), 0) / emMovimento.length
-      await r.gpu?.pendente
       o.cam = { eye: [0, -0.3, 2], target: [0, -0.3, 0] }
       r.render(o)
       const embaixo = r.backend

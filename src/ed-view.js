@@ -362,6 +362,7 @@ const VIEW = {
   },
   draw2 () {
     this.cv3.style.display = 'none'
+    this.r3?.sincronizarCanvas()
     const g = this.g
     const d = this.dpr
     const s = scene()
@@ -640,7 +641,7 @@ const VIEW = {
   },
   draw3 () {
     if (!this.r3) {
-      this.r3 = new R.R3D.Renderer(this.cv3)
+      this.r3 = new R.R3D.Renderer(this.cv3, { continuo: () => { this.dirty = true } })
       if (!this.r3.ok) toast('Este navegador não tem WebGL, então a vista 3D não aparece.', 'err', 6000)
     }
     this.cv3.style.display = ''
@@ -655,7 +656,8 @@ const VIEW = {
     const parts = s.ents.filter(e => e.c.particles && e.active !== false && e.layer !== 'ui').map(e => [e, this.pst(e)])
     const viz = this.vizinhas3(s)
     const cl3 = this.climaOpEd(s)
-    if (this.r3.ok) this.r3.render({ scene: s, cam: { eye, target: c.t, fov: c.fov || 55 }, ents: viz.length ? ents.concat(viz) : ents, viva: k => this.vivaEd(k), chuva: this.chuvaOpEd(s), clima: cl3, noite: cl3 ? cl3.noite : undefined, agua: R.aguaOp(s.ents.find(e => e.c.agua && e.active !== false) || null), assets: ED.A, grid: this.gradeVisivel(), editor: true, sel: GRUPO.contorno3(), pixel: ED.P.pixel, aspect: ED.P.w / ED.P.h, hitboxes: this.tool === 'hitbox', hitBox: e => R.hitBox(e, true, ED.A), hitForma: e => R.hitForma(e, ED.A), parts, look: R.partLook, liq: s.ents.filter(e => e.c.liquido && e.active !== false && e.layer !== 'ui').map(e => [e, this.lqs(e)]), liqs: R.LIQS, extra: s.ents.filter(e => e.c.mole && e.active !== false && e.layer !== 'ui').map(e => R.clothEnt(e, this.c3s(e))).concat(TER.extras(s.ents)).concat(this.peixesEd(s)).concat(s.ents.some(e => e.c.sprite3d) ? R.sprite3dExtras(s.ents.filter(e => e.layer !== 'ui'), eye, performance.now() / 1000, ED.A) : []), skins: OSSO.skins(ents), time: performance.now() / 1000 })
+    const op = { scene: s, cam: { eye, target: c.t, fov: c.fov || 55 }, ents: viz.length ? ents.concat(viz) : ents, viva: k => this.vivaEd(k), chuva: this.chuvaOpEd(s), clima: cl3, noite: cl3 ? cl3.noite : undefined, agua: R.aguaOp(s.ents.find(e => e.c.agua && e.active !== false) || null), assets: ED.A, grid: this.gradeVisivel(), editor: true, sel: GRUPO.contorno3(), pixel: ED.P.pixel, aspect: ED.P.w / ED.P.h, hitboxes: this.tool === 'hitbox', hitBox: e => R.hitBox(e, true, ED.A), hitForma: e => R.hitForma(e, ED.A), parts, look: R.partLook, liq: s.ents.filter(e => e.c.liquido && e.active !== false && e.layer !== 'ui').map(e => [e, this.lqs(e)]), liqs: R.LIQS, extra: s.ents.filter(e => e.c.mole && e.active !== false && e.layer !== 'ui').map(e => R.clothEnt(e, this.c3s(e))).concat(TER.extras(s.ents)).concat(this.peixesEd(s)).concat(s.ents.some(e => e.c.sprite3d) ? R.sprite3dExtras(s.ents.filter(e => e.layer !== 'ui'), eye, performance.now() / 1000, ED.A) : []), skins: OSSO.skins(ents), time: performance.now() / 1000 }
+    if (this.r3.ok) this.r3.render(op)
     const g = this.g
     const d = this.dpr
     g.setTransform(1, 0, 0, 1, 0, 0)
@@ -689,7 +691,9 @@ const VIEW = {
     this.overlay2(g)
     this.rondaLinhas(g)
     this.navLinhas(g)
-    this.filtroPip(g, this.cv3, null)
+    if (selEnt()?.c.filtroTela && !ED.playing) {
+      this.filtroPip(g, this.fonteFiltro3(op), null)
+    }
     this.vigiaPip(g)
     const e = selEnt()
     if (PAINT.on) PAINT.draw(g)
@@ -1556,6 +1560,18 @@ const VIEW = {
     }
     g.restore()
   },
+  fonteFiltro3 (op) {
+    if (this.r3.backend !== 'webgpu') return this.cv3
+    if (!this.fp3) this.fp3 = new R.R3D.Renderer(document.createElement('canvas'), { webgl: true })
+    if (!this.fp3.ok) return null
+    const cv = this.fp3.cv
+    const w = Math.min(this.cv3.width, Math.round(400 * this.dpr))
+    const h = Math.max(1, Math.round(w * this.cv3.height / Math.max(1, this.cv3.width)))
+    if (cv.width !== w) cv.width = w
+    if (cv.height !== h) cv.height = h
+    this.fp3.render({ ...op, vw: this.cv3.width, vh: this.cv3.height })
+    return cv
+  },
   filtroPip (g, f3, f2) {
     const e = selEnt()
     if (!e || !e.c.filtroTela || ED.playing) return
@@ -1568,7 +1584,7 @@ const VIEW = {
     const W = g.canvas.width
     const H = g.canvas.height
     const X = this.xf({ layer: 'ui' })
-    const fonte = f3 || f2
+    const fonte = f3 ? this.cv3 : f2
     if (!fonte) return
     const corte = [X.ox * d / fonte.width, X.oy * d / fonte.height, ED.P.w * X.s * d / fonte.width, ED.P.h * X.s * d / fonte.height].map(v => Math.max(0, Math.min(1, v)))
     const w = Math.round(Math.min(W * 0.36, 400 * d))
@@ -1630,7 +1646,7 @@ const VIEW = {
         const cv = document.createElement('canvas')
         cv.width = w
         cv.height = h
-        r = new R.R3D.Renderer(cv)
+        r = new R.R3D.Renderer(cv, { webgl: true })
         this.vgR.set(k, r)
       }
       if (r.ok) {

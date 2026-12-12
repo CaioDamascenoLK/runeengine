@@ -55,7 +55,7 @@ const RUNE_WEBGPU = {
     const device = await adapter.requestDevice({ requiredFeatures: podeRecortar ? ['indirect-first-instance'] : [] })
     try {
       const formato = 'rgba16float'
-      const formatoSaida = 'rgba8unorm'
+      const formatoSaida = navigator.gpu.getPreferredCanvasFormat()
       const shader = device.createShaderModule({ code: RUNE_WGSL_OPACO })
       const info = await shader.getCompilationInfo()
       const erros = info.messages.filter(m => m.type === 'error')
@@ -143,6 +143,7 @@ struct Instancia {
 `
 const RUNE_GPU_INST_FLOATS = 56
 const RUNE_GPU_CENA_FLOATS = 188
+const peixePadraoGPU = m => m?.shape === 'editavel' && m.geo === Rune.PEIXE_GEO
 
 const RUNE_WGSL_RECORTE = `
 ${RUNE_WGSL_INSTANCIA}
@@ -349,20 +350,34 @@ fn misturarCamadas(uv: vec2f) -> vec3f {
   let d = select(max(dot(n, -cena.solDir.xyz), 0), 0.85, plana);
   let faixaSol = select(select(0.3, 0.62, d > 0.25), 1, d > 0.62);
   var corLuz = cena.ambiente.xyz + cena.sol.xyz * select(d, faixaSol, cartoon);
-  let sombra = sombraSol(v.mundo, n);
-  for (var i = 0u; i < 8u; i++) {
+  let quantidade = u32(cena.ambiente.w);
+  var sombra = 1.0;
+  if (cena.solDir.w > 0.5) { sombra = sombraSol(v.mundo, n); }
+  for (var i = 0u; i < quantidade; i++) {
     let luz = cena.luzes[i];
+    let direcional = luz.direcaoTipo.w > 1.5;
     let p = luz.posAlcance.xyz - v.mundo;
-    let distancia = length(p);
-    let dir = select(p / max(distancia, 0.0001), -luz.direcaoTipo.xyz, luz.direcaoTipo.w > 1.5);
-    let atenuado = clamp(1.0 - distancia / max(0.0001, luz.posAlcance.w), 0, 1);
-    let cone = smoothstep(luz.cone.x, max(luz.cone.x + 0.0001, luz.cone.y), dot(-dir, luz.direcaoTipo.xyz));
-    let att = select(atenuado * atenuado * select(1.0, cone, luz.direcaoTipo.w > 0.5), 1, luz.direcaoTipo.w > 1.5);
+    let d2 = dot(p, p);
+    if (!direcional && d2 >= luz.posAlcance.w * luz.posAlcance.w) { continue; }
+    var dir = -luz.direcaoTipo.xyz;
+    var att = 1.0;
+    if (!direcional) {
+      let distancia = sqrt(d2);
+      dir = p / max(distancia, 0.0001);
+      let queda = clamp(1.0 - distancia / max(0.0001, luz.posAlcance.w), 0, 1);
+      att = queda * queda;
+      if (luz.direcaoTipo.w > 0.5) {
+        att *= smoothstep(luz.cone.x, max(luz.cone.x + 0.0001, luz.cone.y), dot(-dir, luz.direcaoTipo.xyz));
+      }
+    }
     let nl = select(max(dot(n, dir), 0), 0.85, plana);
     let sh = mix(1, sombra, luz.cor.w);
-    let st = smoothstep(0.2, 0.8, sh);
-    let banda = 0.12 * mix(0.3, 1, st) + st * (faixa(nl) - 0.12);
-    corLuz += luz.cor.xyz * select(nl * sh, banda, cartoon) * att * 1.35;
+    var ilum = nl * sh;
+    if (cartoon) {
+      let st = smoothstep(0.2, 0.8, sh);
+      ilum = 0.12 * mix(0.3, 1, st) + st * (faixa(nl) - 0.12);
+    }
+    corLuz += luz.cor.xyz * ilum * att * 1.35;
   }
   let glow = base * v.material.x;
   var c = base * corLuz + glow;
@@ -580,11 +595,11 @@ class RuneRendererGPU {
     const ceu = o.clima?.cena.ceu || o.scene.ceu || 'cor'
     const altura = o.cam.eye?.[1] ?? (o.cam.y || 0)
     const chovendo = o.chuva && (o.chuva.linhas?.length || o.chuva.molhado > 0.001 || o.chuva.pingos > 0.001)
-    if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || chovendo ||
+    if (!r.v2 || o.transparent || o.retro || o.filtroComposto || chovendo ||
       (o.agua && altura < (Number(o.agua.nivel) || 0)) ||
       (o.parts?.length && typeof o.look !== 'function') || o.liq?.length ||
       o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
-    if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe)) return false
+    if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe && !peixePadraoGPU(e.c.mesh))) return false
     let solares = 0
     let lagos = 0
     for (const e of o.ents.concat(o.extra || [])) {
@@ -600,7 +615,7 @@ class RuneRendererGPU {
       if (m?.aguaSuperficie && (!R3D.lagoMaterial(m) || e.rx || e.rz || shaderFonte(e.c.shader, 'wgsl') || ++lagos > 1 || altura < (e.y || 0))) return false
       if (m && (m.texViva || (m.reflexo && !m.aguaSuperficie) || (m.tex && (m.texAlfa === 'luz' || m.relevo > 0)) ||
         m.naCamera || m.arred || (m.shape === 'terreno' && m.tex) || m.estilo === 'realista' ||
-        (m.outline && !m.ondulaPeixe))) return false
+        (m.outline && !m.ondulaPeixe && !peixePadraoGPU(m)))) return false
       const l = e.c.light
       if (!l) continue
       if (l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false
@@ -643,35 +658,33 @@ class RuneRendererGPU {
     this.semTerrenoBind = this.ligarTerreno(brancoView, Array(4).fill(brancoView), this.semTerreno, false)
     this.instancias = new Float32Array(0)
     this.alvo = null
-    this.quadro = null
-    this.pendente = null
-    this.prepararApresentacao()
+    this.cv = document.createElement('canvas')
+    this.contexto = this.cv.getContext('webgpu')
+    if (!this.contexto) throw new Error('Canvas WebGPU indisponível')
+    this.contexto.configure({ device: this.d, format: estado.formatoSaida, alphaMode: 'opaque', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC })
   }
 
   tamanho (w, h) {
     if (this.alvo && this.alvo.w === w && this.alvo.h === h) return
     this.soltarAlvo()
-    const linha = Math.ceil(w * 4 / 256) * 256
+    this.cv.width = w
+    this.cv.height = h
     this.alvo = {
-      w, h, linha,
+      w, h,
+      foto: this.d.createTexture({ size: [w, h], format: this.estado.formatoSaida, usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC }),
       cor: this.d.createTexture({ size: [w, h], format: this.estado.formato, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC }),
-      saida: this.d.createTexture({ size: [w, h], format: this.estado.formatoSaida, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }),
-      prof: this.d.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
-      leitura: this.d.createBuffer({ size: linha * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
-      pixels: new Uint8Array(w * h * 4)
+      prof: this.d.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
     }
   }
 
   soltarAlvo () {
     if (!this.alvo) return
     this.lago?.soltarAlvo()
+    this.alvo.foto.destroy()
     this.alvo.cor.destroy()
-    this.alvo.saida.destroy()
     this.alvo.prof.destroy()
     this.alvo.raiosCor?.destroy()
-    this.alvo.leitura.destroy()
     this.alvo = null
-    this.quadro = null
   }
 
   buffer (dados) {
@@ -875,11 +888,18 @@ class RuneRendererGPU {
       return { g, textura, terrenoBind, sombra: sombra.length, ents, lod, dupla: shape === 'plane' || shape === 'editavel' || shape === 'model', contorno: ents.some(([, m]) => m.outline > 0) }
     })).flat()
     transparentes.sort((a, b) => b.dist - a.dist)
+    for (const [e, gpu] of o.cardumes || []) {
+      if (!gpu.n || gpu.encerrado || e.hide || e.active === false || e.c.cardume.on === false) continue
+      const geo = this.r.geoBase({ shape: 'editavel', geo: Rune.PEIXE_GEO }, o.assets, e).g
+      opacos.push({ g: this.geometria(geo, 'auto'), textura: this.brancoBind, terrenoBind: this.semTerrenoBind,
+        sombra: gpu.n, quantidade: gpu.n, ents: [], cardume: [e, gpu], dupla: true, contorno: true })
+    }
+    for (const l of opacos.concat(transparentes)) l.quantidade ??= l.ents.length
     return { opacos, transparentes }
   }
 
   grupos (lotes, inicioDireto, material, o) {
-    const total = lotes.reduce((n, l) => n + l.ents.length, 0)
+    const total = lotes.reduce((n, l) => n + l.quantidade, 0)
     const stride = RUNE_GPU_INST_FLOATS
     if (this.instancias.length < total * stride || !this.instBuffer) {
       if (this.instBuffer) this.instBuffer.destroy()
@@ -900,6 +920,7 @@ class RuneRendererGPU {
     const dados = this.instancias
     for (const l of lotes) {
       l.inicio = i
+      if (l.cardume) i += l.quantidade
       for (const [e, m] of l.ents) {
         const W = this.r.model(e, m)
         const inv = R3D.M.inv(W)
@@ -928,10 +949,17 @@ class RuneRendererGPU {
         dados.set([Math.max(1, Math.round(per / s)), Math.max(1, Math.round((m.shape === 'sphere' ? per / 2 : ay) / s)), l.textura !== this.brancoBind && m.texGiro ? 1 : 0, tile], j + 40)
         dados.set(modo === 2 ? [1 / s, 1 / s, 1 / s, modo] : [ax / s, ay / s, az / s, modo], j + 44)
         dados.set([m.alpha ?? 1, m.texAlfa === 'suave' || m.texAlfa === 'somar' ? 1 : 0, m.ondulaPeixe ? 0.55 : 0, m.ventoTerreno ? 1 : 0], j + 48)
-        dados[j + 52] = m.ondulaPeixe ? Number(m.outline) || 0 : 0
+        dados[j + 52] = m.ondulaPeixe || peixePadraoGPU(m) ? Number(m.outline) || 0 : 0
       }
     }
-    if (total) this.d.queue.writeBuffer(this.instBuffer, 0, dados.subarray(0, total * stride))
+    let inicio = 0
+    for (const l of lotes) {
+      if (!l.cardume) continue
+      const fim = l.inicio * stride
+      if (fim > inicio) this.d.queue.writeBuffer(this.instBuffer, inicio * 4, dados.subarray(inicio, fim))
+      inicio = (l.inicio + l.quantidade) * stride
+    }
+    if (inicio < total * stride) this.d.queue.writeBuffer(this.instBuffer, inicio * 4, dados.subarray(inicio, total * stride))
     if (total > inicioDireto) this.d.queue.writeBuffer(this.indiceBuffer, inicioDireto * 4, this.indices.subarray(inicioDireto, total))
   }
 
@@ -955,7 +983,7 @@ class RuneRendererGPU {
     let maiores = 0
     let livre = total
     lotes.forEach((l, i) => {
-      const tam = l.ents.length
+      const tam = l.quantidade
       l.ordem = desenhos.length / 4
       desenhos.push(l.g.count, 0, 0, l.inicio)
       if (l.lod) {
@@ -995,6 +1023,7 @@ class RuneRendererGPU {
     const dist = e => Math.hypot(e.x - C.eye[0], e.y - C.eye[1], e.z - C.eye[2])
     const ent = o.ents.filter(e => e.c.light && !e.hide && e.active !== false).sort((a, b) => (b.c.light.tipo === 'sol') - (a.c.light.tipo === 'sol') || dist(a) - dist(b)).slice(0, 8)
     if (ent.length < 8 && o.parts?.length) ent.push(...this.r.luzesVagalume(o, 8 - ent.length))
+    dados[35] = ent.length
     const solClima = o.ents.find(e => e.c.light?.tipo === 'sol' && !e.hide && e.active !== false)
     let solVp = null
     ent.forEach((e, i) => {
@@ -1009,7 +1038,10 @@ class RuneRendererGPU {
       dados.set([e.x || 0, (e.y || 0) + (Number(l.alto) || 0), e.z || 0, l.range || 8, ...cor, sombras ? (l.forcaSombra ?? 1) * (cl?.sombra ?? 1) : 0, ...dir, direcional ? 2 : l.tipo === 'cone' ? 1 : 0, ...this.cone(l), feixe], j)
       if (sombras) solVp = this.cameraSombra(dir, lotes)
     })
-    if (solVp) dados.set(solVp, 16)
+    if (solVp) {
+      dados[43] = 1
+      dados.set(solVp, 16)
+    }
     dados.set([...C.eye, Math.max(0, Number(o.scene.fog) || 0)], 172)
     dados.set(o.scene.fogColor ? R3D.hex(o.scene.fogColor) : ceu?.subarray(20, 23) || R3D.hex(o.scene.bg), 176)
     dados[179] = hdr ? 1 : 0
@@ -1049,21 +1081,21 @@ class RuneRendererGPU {
     const w = r.cv.width
     const h = r.cv.height
     if (!w || !h || w > this.d.limits.maxTextureDimension2D || h > this.d.limits.maxTextureDimension2D) return false
+    if (this.concluido && r.continuo && r.backend === 'webgpu' && this.alvo?.w === w && this.alvo?.h === h) {
+      this.redesenhar = true
+      return true
+    }
     if (o.scene.lodAdaptativo && (!this.estado.recorte || o.semFrustum)) return false
     if (o.clima) o = { ...o, scene: { ...o.scene, ...o.clima.cena, fog: (Number(o.scene.fog) || 0) + (Number(o.clima.neblina) || 0) } }
     const shaders = shaderLista(o, 'wgsl')
     const material = shaders.size ? RUNE_WEBGPU.material(this.estado, shaders) : null
     if (material && !material.pipelines) return false
     this.tamanho(w, h)
-    if (!this.pendente) this.enviar(o, w, h, material)
-    const quadro = this.quadro
-    if (!quadro) return false
+    const quadro = this.enviar(o, w, h, material)
     r.cam = quadro.C
     r.last = { P: quadro.C.P, V: quadro.C.V, w, h }
     r.camMs = null
     r.desenhados = quadro.contagem
-    this.apresentar(w, h, quadro)
-    if (o.editor) r.guides(o)
     return true
   }
 
@@ -1222,7 +1254,7 @@ class RuneRendererGPU {
         passe.setVertexBuffer(2, g.uv)
         passe.setVertexBuffer(3, g.face)
         if (recorte) passe.drawIndirect(this.comandos, (l.ordem + i) * 16)
-        else passe.draw(g.count, l.ents.length, 0, l.inicio)
+        else passe.draw(g.count, l.quantidade, 0, l.inicio)
       }
     }
   }
@@ -1241,7 +1273,7 @@ class RuneRendererGPU {
       passe.setVertexBuffer(2, l.g.uv)
       passe.setVertexBuffer(3, l.g.face)
       if (recorte) passe.drawIndirect(this.comandos, l.ordem * 16)
-      else passe.draw(l.g.count, l.ents.length, 0, l.inicio)
+      else passe.draw(l.g.count, l.quantidade, 0, l.inicio)
     }
   }
 
@@ -1274,7 +1306,7 @@ class RuneRendererGPU {
     const lago = o.ents.find(e => e.active !== false && !e.hide && e.c.mesh && R3D.lagoMaterial(e.c.mesh))
     const { opacos: lotesOpacos, transparentes } = this.lotes(o, C, lago)
     const lotes = lotesOpacos.concat(transparentes)
-    const totalOpacos = lotesOpacos.reduce((n, l) => n + l.ents.length, 0)
+    const totalOpacos = lotesOpacos.reduce((n, l) => n + l.quantidade, 0)
     const recorte = !!this.estado.recorte && !o.semFrustum && lotesOpacos.length > 0 && lotesOpacos.length <= 1024 && (totalOpacos >= 128 || lotesOpacos.some(l => l.lod))
     this.grupos(lotes, recorte ? totalOpacos : 0, material, o)
     const ceu = this.ceuDados(o, C)
@@ -1284,17 +1316,20 @@ class RuneRendererGPU {
     const raios = R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
     this.esqueleto?.deformar(cmd)
+    for (const l of lotesOpacos) {
+      if (l.cardume) l.cardume[1].instanciar(cmd, this.instBuffer, l)
+    }
     if (recorte) this.recortar(cmd, lotesOpacos, C, totalOpacos + transparentes.length)
     const usaParticulas = !!o.parts?.length
     if (usaParticulas) {
       if (!this.particulas) this.particulas = new RuneParticulasGPU(this.estado, this.cenaBuffer)
       this.particulas.preparar(cmd, o, C)
     }
-    const sombra = cmd.beginRenderPass({
-      colorAttachments: [],
-      depthStencilAttachment: { view: this.sombraView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' }
-    })
     if (solVp) {
+      const sombra = cmd.beginRenderPass({
+        colorAttachments: [],
+        depthStencilAttachment: { view: this.sombraView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' }
+      })
       sombra.setPipeline(this.estado.profundidade)
       sombra.setBindGroup(0, this.grupo)
       sombra.setBindGroup(1, this.estado.vazioBind)
@@ -1306,15 +1341,15 @@ class RuneRendererGPU {
         sombra.setVertexBuffer(2, l.g.face)
         sombra.draw(l.g.count, l.sombra, 0, l.inicio)
       }
+      sombra.end()
     }
-    sombra.end()
     const bg = R3D.hex(o.scene.bg)
     const pipelines = material?.pipelines || this.estado.pipelines
     if (lago) this.desenharEspelho(cmd, o, C, lago, luz, lotesOpacos, pipelines, bg)
     else this.lago?.soltarAlvo()
     const opacos = cmd.beginRenderPass({
       colorAttachments: [{ view: alvo.cor.createView(), clearValue: [...bg, 1], loadOp: 'clear', storeOp: 'store' }],
-      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: lago || volume || raios.n ? 'store' : 'discard' }
+      depthStencilAttachment: { view: alvo.prof.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: lago || volume || raios.n || o.grid || o.editor || o.hitboxes ? 'store' : 'discard' }
     })
     if (ceu) this.desenharCeu(opacos, ceu)
     this.desenharMalhas(opacos, lotesOpacos, this.grupo, pipelines, recorte)
@@ -1335,70 +1370,63 @@ class RuneRendererGPU {
     }
     if (volume) this.comporRaios(cmd, alvo, volume, raios)
     else if (raios.n) this.raios(cmd, alvo, raios.dados, false)
-    this.pos.render(cmd, alvo, perfil, o.time ?? performance.now() / 1000)
-    cmd.copyTextureToBuffer({ texture: alvo.saida }, { buffer: alvo.leitura, bytesPerRow: alvo.linha }, [w, h])
+    const saida = this.contexto.getCurrentTexture()
+    this.pos.render(cmd, alvo, saida, perfil, o.time ?? performance.now() / 1000)
+    if (o.editor || o.grid || o.hitboxes || o.sel?.length) {
+      if (!this.guias) this.guias = new RuneGuiasGPU(this.estado)
+      this.guias.desenhar(cmd, saida, alvo.prof, this, o, C)
+    }
+    cmd.copyTextureToTexture({ texture: saida }, { texture: alvo.foto }, [w, h])
     this.d.queue.submit([cmd.finish()])
-    this.pendente = alvo.leitura.mapAsync(GPUMapMode.READ).then(() => {
-      if (this.alvo !== alvo) return
-      const origem = new Uint8Array(alvo.leitura.getMappedRange())
-      let y = 0
-      while (y < h) {
-        const i = y * alvo.linha
-        alvo.pixels.set(origem.subarray(i, i + w * 4), y * w * 4)
-        y++
-      }
-      alvo.leitura.unmap()
-      this.contagemLotes = lotes.length
-      this.recorteUsado = recorte
-      this.quadro = { C, pixels: alvo.pixels, contagem: lotes.reduce((n, l) => n + l.ents.length, lago ? 1 : 0) }
-    }).catch(err => {
-      if (this.alvo === alvo) {
-        console.warn('Rune WebGPU: ' + err.message)
-        this.r.gpuFalhou = true
-        this.liberar()
-        this.r.gpu = null
-      }
-    }).finally(() => { this.pendente = null })
+    if (this.r.continuo) this.concluido = this.d.queue.onSubmittedWorkDone().catch(() => {}).finally(() => {
+      this.concluido = null
+      if (this.redesenhar && typeof this.r.continuo === 'function') this.r.continuo()
+      this.redesenhar = false
+    })
+    this.contagemLotes = lotes.length
+    this.recorteUsado = recorte
     let velhos = this.geos.size - Math.max(128, lotes.length)
     for (const [key, g] of this.geos) {
       if (velhos-- <= 0) break
       this.soltarGeometria(key, g)
     }
+    return { C, contagem: lotes.reduce((n, l) => n + l.quantidade, lago ? 1 : 0) }
   }
 
-  prepararApresentacao () {
-    const gl = this.r.gl
-    const prog = this.r.program(
-      'attribute vec2 aP; varying vec2 vUV; void main(){ vUV = aP * vec2(0.5, -0.5) + 0.5; gl_Position = vec4(aP, 0.0, 1.0); }',
-      'precision mediump float; uniform sampler2D imagem; varying vec2 vUV; void main(){ gl_FragColor = texture2D(imagem, vUV); }')
-    this.blit = { prog, ponto: gl.getAttribLocation(prog, 'aP'), imagem: gl.getUniformLocation(prog, 'imagem'), buf: gl.createBuffer(), tex: gl.createTexture() }
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.blit.buf)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-  }
-
-  apresentar (w, h, quadro) {
-    const gl = this.r.gl
-    const b = this.blit
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, w, h)
-    gl.disable(gl.DEPTH_TEST)
-    gl.disable(gl.BLEND)
-    gl.disable(gl.CULL_FACE)
-    gl.useProgram(b.prog)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, b.tex)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-    if (b.quadro !== quadro) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, quadro.pixels)
-      b.quadro = quadro
+  async capturar () {
+    const { w, h, foto } = this.alvo
+    const passo = Math.ceil(w * 4 / 256) * 256
+    const buffer = this.d.createBuffer({ size: passo * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
+    const cmd = this.d.createCommandEncoder()
+    cmd.copyTextureToBuffer({ texture: foto }, { buffer, bytesPerRow: passo }, [w, h])
+    this.d.queue.submit([cmd.finish()])
+    try {
+      await buffer.mapAsync(GPUMapMode.READ)
+      const bytes = new Uint8Array(buffer.getMappedRange())
+      const p = new Uint8ClampedArray(w * h * 4)
+      const bgra = this.estado.formatoSaida === 'bgra8unorm'
+      let y = 0
+      while (y < h) {
+        p.set(bytes.subarray(y * passo, y * passo + w * 4), y * w * 4)
+        y++
+      }
+      if (bgra) {
+        let i = 0
+        while (i < p.length) {
+          const b = p[i]
+          p[i] = p[i + 2]
+          p[i + 2] = b
+          i += 4
+        }
+      }
+      const cv = document.createElement('canvas')
+      cv.width = w
+      cv.height = h
+      cv.getContext('2d').putImageData(new ImageData(p, w, h), 0, 0)
+      return cv
+    } finally {
+      buffer.destroy()
     }
-    gl.uniform1i(b.imagem, 0)
-    gl.bindBuffer(gl.ARRAY_BUFFER, b.buf)
-    gl.enableVertexAttribArray(b.ponto)
-    gl.vertexAttribPointer(b.ponto, 2, gl.FLOAT, false, 0, 0)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.disableVertexAttribArray(b.ponto)
   }
 
   liberar () {
@@ -1409,6 +1437,7 @@ class RuneRendererGPU {
     this.pos.liberar()
     this.particulas?.liberar()
     this.esqueleto?.liberar()
+    this.guias?.liberar()
     this.semTerreno.destroy()
     for (const g of this.terrenos.values()) this.soltarTerreno(g)
     this.terrenos.clear()
@@ -1420,11 +1449,7 @@ class RuneRendererGPU {
     for (const p of this.passesRaios) if (p) p.buffer.destroy()
     for (const b of [this.instBuffer, this.indiceBuffer, this.comandos, this.faixas, this.planos]) if (b) b.destroy()
     for (const [chave, g] of this.geos) this.soltarGeometria(chave, g)
-    if (this.blit) {
-      const gl = this.r.gl
-      gl.deleteProgram(this.blit.prog)
-      gl.deleteTexture(this.blit.tex)
-      gl.deleteBuffer(this.blit.buf)
-    }
+    this.contexto.unconfigure()
+    this.cv.remove()
   }
 }

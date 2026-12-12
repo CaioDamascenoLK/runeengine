@@ -565,6 +565,29 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
   à malha usam WebGPU. Casos que exigem vários materiais, mapas de normal
   do modelo ou luz pré-calculada usam WebGL2.
 
+## Apresentação direta em WebGPU (1.32.20)
+
+- `RuneRendererGPU` configura um canvas WebGPU com o formato preferido
+  do navegador. O canvas é irmão do WebGL, com as mesmas dimensões físicas
+  e CSS. O editor e o jogo exibem o canvas correspondente ao último quadro.
+- A composição final desenha na textura do canvas. Uma cópia entre texturas
+  da GPU preserva o quadro para `await renderer.capturar()`, que retorna
+  um canvas 2D e trata a ordem de canais do adaptador. As miniaturas de
+  exemplo e as capturas do benchmark usam esse método.
+- A grade usa a profundidade da cena. As guias reutilizam os segmentos
+  do editor e a seleção WebGPU tem uma caixa alinhada à malha. As setas
+  de transformação continuam no canvas 2D do editor.
+- O compute alterna dois buffers de posições e velocidades. Um passe gera
+  as matrizes das instâncias diretamente no buffer usado pela cena, sombra
+  e reflexo. A simulação local recebe uma leitura assíncrona até quatro
+  vezes por segundo enquanto o cardume está ativo.
+- `testes/apresentacao-webgpu.js` conta as chamadas de leitura e upload no
+  quadro normal e na captura. O teste do Jardim no editor cobre a seleção
+  em quatro câmeras. A medição separa o envio dos comandos da conclusão
+  do desenho. Usa a fila no WebGPU e `fenceSync` no WebGL2, sem ler pixels
+  durante a medição. Os testes SwiftShader ativam Vulkan para a apresentação
+  do canvas no Chromium.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

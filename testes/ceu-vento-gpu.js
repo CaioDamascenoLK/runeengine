@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function rodar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -30,14 +30,17 @@ async function rodar () {
       }
       const quadro = async modo => {
         Rune.R3D.opc.backend = modo
-        await r.gpu?.pendente
-        if (r.gpu) r.gpu.quadro = null
         r.render(o)
-        await r.gpu?.pendente
-        if (modo === 'webgpu') r.render(o)
         if (r.backend !== modo) throw new Error('Esperava ' + modo + ' e recebi ' + r.backend)
-        const dados = new Uint8Array(cv.width * cv.height * 4)
-        r.gl.readPixels(0, 0, cv.width, cv.height, r.gl.RGBA, r.gl.UNSIGNED_BYTE, dados)
+        const foto = await r.capturar()
+        const origem = foto.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
+        const dados = new Uint8Array(origem.length)
+        const linha = cv.width * 4
+        let y = 0
+        while (y < cv.height) {
+          dados.set(origem.subarray(y * linha, (y + 1) * linha), (cv.height - 1 - y) * linha)
+          y++
+        }
         return dados
       }
       const desvio = (a, b) => a.reduce((n, p, i) => n + Math.abs(p - b[i]), 0) / a.length
@@ -54,7 +57,7 @@ async function rodar () {
       const nuvemA = await quadro('webgpu')
       o.clima.ceu.nuv[2] = 0.035
       const nuvemB = await quadro('webgpu')
-      const png = cv.toDataURL()
+      const png = (await r.capturar()).toDataURL()
       o.clima.cena.ceu = 'cor'
       o.clima.cena.bg = '#151522'
       o.clima.neblina = 0
@@ -64,20 +67,19 @@ async function rodar () {
       const parada = await quadro('webgpu')
       o.clima.vento = [1, 0, 1, 1.2]
       const vento = await quadro('webgpu')
-      const pngVento = cv.toDataURL()
+      const pngVento = (await r.capturar()).toDataURL()
       const ventoGL = await quadro('webgl2')
       const planta = o.ents[0]
       o.ents = Array.from({ length: 1024 }, (_, i) => ({ ...planta, id: 'planta-' + i, x: (i % 32 - 16) * 0.4, z: -Math.floor(i / 32) * 0.35 }))
       await quadro('webgpu')
       const lote = r.gpu.contagemLotes
-      const instancias = r.gpu.quadro.contagem
+      const instancias = r.desenhados
       o.ents = []
       o.extra = [{ id: 'peixe', x: 0, y: 1, z: 0, ry: 70, sx: 1.6, sy: 1.6, sz: 1.6,
         c: { mesh: { shape: 'editavel', geo: Rune.PEIXE_GEO, color: '#de8055', estilo: 'suave', ondulaPeixe: true, semLuz: true, sombra: false } } }]
       const peixeA = await quadro('webgpu')
       o.time = 1.2
       const peixeB = await quadro('webgpu')
-      await r.gpu?.pendente
       r.liberar()
       return { ceu: desvio(gl, gpu), nuvensComparacao: desvio(nuvemGL, nuvemA), nuvens: desvio(nuvemA, nuvemB),
         vento: desvio(parada, vento), ventoComparacao: desvio(vento, ventoGL), peixe: desvio(peixeA, peixeB), lote, instancias, erros, png, pngVento }

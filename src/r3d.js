@@ -3620,6 +3620,7 @@ void main() {
       this.perfilAtivo = null
       this.gpu?.liberar()
       this.gpu = null
+      this.sincronizarCanvas()
       const ext = this.gl ? this.gl.getExtension('WEBGL_lose_context') : null
       if (ext) ext.loseContext()
       this.ok = false
@@ -3628,6 +3629,8 @@ void main() {
     }
     constructor (canvas, opts) {
       this.cv = canvas
+      this.soGL = !!opts?.webgl
+      this.continuo = opts?.continuo
       const o = { antialias: true, alpha: !!(opts && opts.alpha), preserveDrawingBuffer: true }
       const so1 = (opts && opts.webgl1) || R3D_OPC.webgl1
       this.gl = (!so1 && canvas.getContext('webgl2', o)) || canvas.getContext('webgl', o) || canvas.getContext('experimental-webgl', o)
@@ -4418,6 +4421,10 @@ void main() {
       if (this.loc.uSemLuz) gl.uniform1f(this.loc.uSemLuz, 0)
     }
     guides (o) {
+      for (const [pontos, cor, profundidade] of this.linhasGuias(o)) this.segs(pontos, cor, profundidade)
+    }
+    linhasGuias (o) {
+      const selecionados = new Set(Array.isArray(o.sel) ? o.sel : [o.sel])
       const out = []
       const P = (a, b) => out.push(a[0], a[1], a[2], b[0], b[1], b[2])
       const add = (a, d, k) => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k]
@@ -4488,7 +4495,7 @@ void main() {
       const sndSegs = []
       for (const e of o.ents) {
         const au = e.c.audio
-        if (!au || !au.espacial || e.id !== o.sel || e.hide) continue
+        if (!au || !au.espacial || !selecionados.has(e.id) || e.hide) continue
         const far = Number(au.alcance) > 0 ? Number(au.alcance) : 15
         const near = Number(au.perto) > 0 ? Math.min(far * 0.95, Number(au.perto)) : far * 0.15
         const c = [e.x || 0, e.y || 0, e.z || 0]
@@ -4499,19 +4506,15 @@ void main() {
         ring(c, [0, 1, 0], near, 32)
         sndSegs.push(...out.splice(n0))
       }
-      this.segs(lightSegs, [1, 0.85, 0.4, 0.75])
-      this.segs(camSegs, [0.49, 0.95, 1, 0.8])
-      this.segs(aguaSegs, [0.2, 0.7, 1, 0.45], true)
-      this.segs(sndSegs, [0.45, 0.95, 0.75, 0.7])
       const hb = []
       const hs = []
       for (const e of o.ents) {
         if (e.hide || e.active === false || e.layer === 'ui') continue
-        if (!(e.c.body || e.solido) || !(o.hitboxes || e.id === o.sel)) continue
-        const t0 = e.id === o.sel ? hs : hb
+        if (!(e.c.body || e.solido) || !(o.hitboxes || selecionados.has(e.id))) continue
+        const t = selecionados.has(e.id) ? hs : hb
         const fl = o.hitForma ? o.hitForma(e) : null
         if (fl) {
-          for (const x of fl) t0.push(x)
+          for (const x of fl) t.push(x)
           continue
         }
         const b = o.hitBox ? o.hitBox(e) : null
@@ -4520,11 +4523,13 @@ void main() {
         const ys = b.y
         const zs = b.z
         const v = [[xs[0], ys[0], zs[0]], [xs[1], ys[0], zs[0]], [xs[1], ys[0], zs[1]], [xs[0], ys[0], zs[1]], [xs[0], ys[1], zs[0]], [xs[1], ys[1], zs[0]], [xs[1], ys[1], zs[1]], [xs[0], ys[1], zs[1]]]
-        const t = e.id === o.sel ? hs : hb
         for (const [a, c] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) t.push(...v[a], ...v[c])
       }
-      this.segs(hb, [0.48, 0.88, 0.56, 0.45])
-      this.segs(hs, [0.48, 0.88, 0.56, 0.95])
+      return [
+        [lightSegs, [1, 0.85, 0.4, 0.75]], [camSegs, [0.49, 0.95, 1, 0.8]],
+        [aguaSegs, [0.2, 0.7, 1, 0.45], true], [sndSegs, [0.45, 0.95, 0.75, 0.7]],
+        [hb, [0.48, 0.88, 0.56, 0.45]], [hs, [0.48, 0.88, 0.56, 0.95]]
+      ]
     }
     profundidadeInit () {
       if (this.passProfundidade) return this.passProfundidade
@@ -4810,8 +4815,59 @@ void main() {
       }
       return { P, V, eye, fw: [-V[2], -V[6], -V[10]] }
     }
+    get canvasAtual () {
+      return this.backend === 'webgpu' && this.gpu ? this.gpu.cv : this.cv
+    }
+    sincronizarCanvas () {
+      const gpu = this.gpu?.cv
+      const direto = this.canvasAtual === gpu
+      if (gpu) {
+        if (this.cv.parentNode && gpu.previousSibling !== this.cv) this.cv.after(gpu)
+        if (!this.cv.parentNode && gpu.parentNode) gpu.remove()
+        const css = this.cv.style.cssText
+        if (css !== this.cssGPU || this.direto !== direto || this.canvasGPU !== gpu || gpu.className !== this.cv.className) {
+          gpu.className = this.cv.className
+          gpu.style.cssText = css
+          gpu.style.visibility = direto ? '' : 'hidden'
+          gpu.style.pointerEvents = 'none'
+          gpu.style.zIndex = this.cv.style.zIndex || '0'
+        }
+        this.canvasGPU = gpu
+      }
+      const vis = direto ? 'hidden' : ''
+      if (this.cv.style.visibility !== vis) this.cv.style.visibility = vis
+      this.cssGPU = this.cv.style.cssText
+      this.direto = direto
+    }
+    async capturar () {
+      if (this.backend === 'webgpu' && this.gpu) return this.gpu.capturar()
+      const cv = this.canvasAtual
+      const foto = document.createElement('canvas')
+      foto.width = cv.width
+      foto.height = cv.height
+      if (cv.width && cv.height) foto.getContext('2d').drawImage(cv, 0, 0)
+      return foto
+    }
+    async aguardarQuadro () {
+      if (this.backend === 'webgpu' && this.gpu) return this.gpu.d.queue.onSubmittedWorkDone()
+      const gl = this.gl
+      if (!this.v2) return gl?.finish()
+      const sinal = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      if (!sinal) throw new Error('A WebGL2 não conseguiu criar a barreira de conclusão')
+      gl.flush()
+      try {
+        let estado = gl.clientWaitSync(sinal, 0, 0)
+        while (estado === gl.TIMEOUT_EXPIRED) {
+          await new Promise(r => setTimeout(r, 0))
+          estado = gl.clientWaitSync(sinal, 0, 0)
+        }
+        if (estado === gl.WAIT_FAILED) throw new Error('A WebGL2 perdeu a barreira de conclusão')
+      } finally {
+        gl.deleteSync(sinal)
+      }
+    }
     renderGPU (o) {
-      if (R3D_OPC.backend === 'webgl2' || this.gpuFalhou || !RuneRendererGPU.compativel(this, o)) return false
+      if (this.soGL || R3D_OPC.backend === 'webgl2' || this.gpuFalhou || !RuneRendererGPU.compativel(this, o)) return false
       SOL_OV = null
       const estado = RUNE_WEBGPU.estado
       if (!estado) {
@@ -4823,6 +4879,10 @@ void main() {
         return false
       }
       try {
+        if (this.gpu && this.gpu.estado !== estado) {
+          this.gpu.liberar()
+          this.gpu = null
+        }
         if (!this.gpu) this.gpu = new RuneRendererGPU(this, estado)
         if (!this.gpu.render(o)) return false
         this.backend = 'webgpu'
@@ -4837,15 +4897,18 @@ void main() {
     }
     render (o) {
       if (!this.ok) return
+      if (!this.perfilAtivo && this.renderGPU(o)) {
+        this.sincronizarCanvas()
+        return
+      }
       this.backend = this.backendGL
-      if (!this.perfilAtivo && this.renderGPU(o)) return
       const p = this.perfilAtivo
-      if (!p) return this.renderCena(o)
-      p.inicio()
+      p?.inicio()
       try {
         return this.renderCena(o)
       } finally {
-        p.fim()
+        p?.fim()
+        this.sincronizarCanvas()
       }
     }
     compilarMaterial (lista) {
@@ -4893,6 +4956,10 @@ void main() {
       return dados
     }
     renderCena (o) {
+      if (o.cardumes?.length) {
+        const peixes = o.cardumes.flatMap(([e]) => Rune.cardumeExtras(e, e._cd))
+        o = { ...o, extra: (o.extra || []).concat(peixes) }
+      }
       const mat = this.programasMaterial(o)
       if (!mat) return this.renderCenaBase(o)
       this.prog = mat.prog

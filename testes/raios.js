@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function rodar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -24,9 +24,16 @@ async function rodar () {
         scene: { bg: '#130f25', ambient: '#38333d', sun: { power: 0.05 } },
         cam: { eye: [0, 0.1, 5], target: [0, 0, 0] }, ents: [a, luz]
       }
-      const medir = () => {
-        const px = new Uint8Array(cv.width * cv.height * 4)
-        r.gl.readPixels(0, 0, cv.width, cv.height, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px)
+      const medir = async () => {
+        const foto = await r.capturar()
+        const origem = foto.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
+        const px = new Uint8Array(origem.length)
+        const linha = cv.width * 4
+        let y = 0
+        while (y < cv.height) {
+          px.set(origem.subarray(y * linha, (y + 1) * linha), (cv.height - 1 - y) * linha)
+          y++
+        }
         return px
       }
       const soma = (a, b) => a.reduce((n, v, i) => n + (i % 4 === 0 ? v - b[i] : 0), 0)
@@ -35,11 +42,7 @@ async function rodar () {
         if (modo === 'webgpu' && !await RUNE_WEBGPU.iniciar()) continue
         Rune.R3D.opc.backend = modo
         const quadro = async () => {
-          await r.gpu?.pendente
-          if (r.gpu) r.gpu.quadro = null
           r.render(o)
-          await r.gpu?.pendente
-          if (modo === 'webgpu') r.render(o)
           assertBackend(r.backend, modo)
           return medir()
         }
@@ -50,7 +53,7 @@ async function rodar () {
         const base = await quadro()
         luz.c.light.raios = 1.5
         const efeito = await quadro()
-        const png = cv.toDataURL()
+        const png = (await r.capturar()).toDataURL()
         luz.c.light.raiosNeblina = true
         const semNeblina = await quadro()
         a.hide = true
@@ -68,11 +71,7 @@ async function rodar () {
         dispositivo.addEventListener('uncapturederror', escutar)
         const quadro = async modo => {
           Rune.R3D.opc.backend = modo
-          await r.gpu?.pendente
-          if (r.gpu) r.gpu.quadro = null
           r.render(o)
-          await r.gpu?.pendente
-          if (modo === 'webgpu') r.render(o)
           if (r.backend !== modo) throw new Error('Renderizador ' + r.backend + ' no lugar de ' + modo)
           return medir()
         }
@@ -97,7 +96,7 @@ async function rodar () {
         luz.c.light.angulo = 33
         luz.ry = 180
         const cone = await quadro('webgpu')
-        const png = cv.toDataURL()
+        const png = (await r.capturar()).toDataURL()
         const sol = { x: 0, y: 3, z: 0, rx: -10, ry: 90, c: { light: { tipo: 'sol', power: 0.1, color: '#ffd99a', raios: 0.42, sombra: true } } }
         const piso = { x: 0, y: -0.25, z: 0, sx: 8, sy: 1, sz: 8, c: { mesh: { shape: 'plane', color: '#292238', semLuz: true, sombra: false } } }
         o.ents = [a, sol, piso]
@@ -105,12 +104,10 @@ async function rodar () {
         const semSombra = await quadro('webgpu')
         a.c.mesh.sombra = true
         const comSombra = await quadro('webgpu')
-        const pngSol = cv.toDataURL()
-        await r.gpu?.pendente
+        const pngSol = (await r.capturar()).toDataURL()
         dispositivo.removeEventListener('uncapturederror', escutar)
         resultados.volume = { neblina, ponto: soma(ponto, fogGPU), cone: soma(cone, fogGPU), sombra: soma(semSombra, comSombra), erros, png, pngSol }
       }
-      await r.gpu?.pendente
       r.liberar()
       return resultados
     })

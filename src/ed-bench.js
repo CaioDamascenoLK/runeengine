@@ -627,11 +627,7 @@ const BENCH = {
         R.R3D.opc.backend = modo
         const quadro = async () => {
           r.render(cena)
-          if (modo === 'webgpu' && r.gpu?.pendente) {
-            await r.gpu.pendente
-            r.render(cena)
-          }
-          r.gl.finish()
+          await r.aguardarQuadro()
         }
         await quadro()
         if (r.backend !== modo) continue
@@ -813,8 +809,9 @@ const BENCH = {
         await this.quadro()
         await this.espera(250)
         VIEW.draw()
-        const l = this.lum(VIEW.cv3)
-        const img = this.captura(VIEW.cv3)
+        const foto = await VIEW.r3.capturar()
+        const l = this.lum(foto)
+        const img = this.captura(foto)
         const ok = this.erros.length === erros0 && l.media > 6 && l.varia > 2
         this.fotos.push([nome, img, ok])
         this.item('visual', nome, ok, ok ? cada : 0, cada, ok ? T('desenhou') : T('saiu preto, liso ou com erro'))

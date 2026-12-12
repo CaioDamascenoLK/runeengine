@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function testar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -57,30 +57,25 @@ async function testar () {
       }
       const ler = async modo => {
         Rune.R3D.opc.backend = modo
-        await r.gpu?.pendente
-        if (r.gpu) r.gpu.quadro = null
         r.render(o)
-        await r.gpu?.pendente
-        if (modo === 'webgpu') r.render(o)
         if (r.backend !== modo) throw new Error('Renderizador ' + r.backend + ' no lugar de ' + modo)
+        const g = (await r.capturar()).getContext('2d')
         return [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].map(([x, z]) => {
           const [px, py] = r.project(x, 0, z)
-          const cor = new Uint8Array(4)
-          r.gl.readPixels(Math.floor(px), cv.height - 1 - Math.floor(py), 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, cor)
+          const cor = g.getImageData(Math.floor(px), Math.floor(py), 1, 1).data
           return Array.from(cor.slice(0, 3))
         })
       }
       pintar(0)
       const gl = await ler('webgl2')
       const gpu = await ler('webgpu')
-      const png = cv.toDataURL()
+      const png = (await r.capturar()).toDataURL()
       pintar(3)
       const depois = await ler('webgpu')
       const antes = r.gpu.terrenos.get(t).geo
       TER.gerar(t, { tipo: 'colinas', altura: 2, semente: 42 })
       await ler('webgpu')
       const relevo = r.gpu.terrenos.get(t).geo !== antes && !r.gpu.geos.has(antes.n)
-      await r.gpu?.pendente
       r.liberar()
       return { gl, gpu, depois, relevo, erros, png }
     })

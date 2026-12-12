@@ -4,7 +4,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function testar () {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] })
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'] })
   try {
     const page = await browser.newPage()
     const html = await readFile(path.join(__dirname, '..', 'dist', 'rune-engine.html'), 'utf8')
@@ -37,22 +37,24 @@ async function testar () {
       const ossos = geo.bones
       const desenhar = async modo => {
         R3D.opc.backend = modo
-        await r.gpu?.pendente
-        if (r.gpu) r.gpu.quadro = null
         r.render(o)
-        await r.gpu?.pendente
-        if (modo === 'webgpu') r.render(o)
         if (r.backend !== modo) throw new Error('Esperava ' + modo + ' e obtive ' + r.backend)
-        const v = new Uint8Array(cv.width * cv.height * 4)
-        r.gl.readPixels(0, 0, cv.width, cv.height, r.gl.RGBA, r.gl.UNSIGNED_BYTE, v)
-        return { v, png: cv.toDataURL() }
+        const foto = await r.capturar()
+        const origem = foto.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
+        const v = new Uint8Array(origem.length)
+        const linha = cv.width * 4
+        let y = 0
+        while (y < cv.height) {
+          v.set(origem.subarray(y * linha, (y + 1) * linha), (cv.height - 1 - y) * linha)
+          y++
+        }
+        return { v, png: (await r.capturar()).toDataURL() }
       }
       const pose = (t, stamp) => o.skins.set(e, { ossos, mats: R3D.SK.mats(ossos, R3D.SK.sample(anim, t, false)), stamp })
       pose(0, 1)
       const inicio = (await desenhar('webgpu')).v
       pose(0.62, 2)
       const gpu = await desenhar('webgpu')
-      await r.gpu.pendente
       const { p, n } = r.gpu.esqueleto.instancias.get(e).g
       const bytes = geo.p.byteLength
       const leitura = estado.device.createBuffer({ size: bytes * 2, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
@@ -81,7 +83,6 @@ async function testar () {
       o.skins.clear()
       await desenhar('webgpu')
       const memoria = r.gpu.esqueleto.bases.size + r.gpu.esqueleto.instancias.size
-      await r.gpu.pendente
       r.liberar()
       return { posicao, normal, erroImagem, pixelsMudaram, memoria, reserva, erros, gpu: gpu.png, gl: gl.png }
     }, modelo)
