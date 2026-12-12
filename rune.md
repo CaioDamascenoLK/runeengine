@@ -553,6 +553,18 @@ Próximos passos antigos: (1) protótipo do escritório Rune 3D (parede da frent
 - O limite é 4.096 peixes no compute e 200 na simulação local. O teste
   compara um cardume pequeno com o cálculo local e roda 2.048 no compute.
 
+## Deformação por esqueleto em WebGPU (1.32.19)
+
+- O runtime calcula as poses e envia as matrizes dos ossos. Um compute
+  shader deforma posições e normais antes dos passes de sombra, reflexo
+  e cor. Os pesos seguem a mesma lógica usada pelo WebGL2.
+- As malhas com o mesmo conjunto de pesos compartilham o buffer de
+  entrada. Cada entidade guarda sua pose e libera os buffers de trabalho
+  quando deixa de ser desenhada.
+- Modelos animados com um material compatível ou uma textura atribuída
+  à malha usam WebGPU. Casos que exigem vários materiais, mapas de normal
+  do modelo ou luz pré-calculada usam WebGL2.
+
 ## 13. Checklist antes de entregar
 
 - [ ] `lint` ok e `build` ok

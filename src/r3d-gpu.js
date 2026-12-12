@@ -565,13 +565,24 @@ fn nuvem(p: vec2f) -> f32 {
 `
 
 class RuneRendererGPU {
+  static materialModelo (m, g, o) {
+    const meta = o.assets?.meta?.[m.model]
+    if (m.luzPronta !== false && g.uv2 && meta?.lm) return null
+    if (m.tex || !meta?.mats || !g.groups) return m
+    const grupo = g.groups[0]
+    if (g.groups.length !== 1 || grupo.start !== 0 || grupo.count !== g.count) return null
+    const mat = meta.mats[grupo.mat] || {}
+    if (mat.oculto || mat.nrm) return null
+    return { ...m, tex: mat.tex || '', quadro: 0, texModo: 'pintura', semLuz: mat.semLuz || m.semLuz, corModelo: mat.color, brilhoFator: 1 }
+  }
+
   static compativel (r, o) {
     const ceu = o.clima?.cena.ceu || o.scene.ceu || 'cor'
     const altura = o.cam.eye?.[1] ?? (o.cam.y || 0)
     const chovendo = o.chuva && (o.chuva.linhas?.length || o.chuva.molhado > 0.001 || o.chuva.pingos > 0.001)
     if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || chovendo ||
       (o.agua && altura < (Number(o.agua.nivel) || 0)) ||
-      (o.parts?.length && typeof o.look !== 'function') || o.liq?.length || (o.skins && o.skins.size !== 0) ||
+      (o.parts?.length && typeof o.look !== 'function') || o.liq?.length ||
       o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
     if (o.extra?.some(e => !e.c.mesh?.ventoTerreno && !e.c.mesh?.ondulaPeixe)) return false
     let solares = 0
@@ -579,10 +590,16 @@ class RuneRendererGPU {
     for (const e of o.ents.concat(o.extra || [])) {
       if (e.hide || e.active === false) continue
       const m = e.c.mesh
+      const sk = o.skins?.get(e)
+      if (m && sk?.mats?.length && (m.shape === 'terreno' || sk.ossos.length > 256)) return false
+      if (m?.shape === 'model') {
+        const g = o.assets?.model?.[m.model]
+        if (!sk?.mats?.length || !g || !this.materialModelo(m, g, o)) return false
+      }
       if (m && shaderFonte(e.c.shader, 'glsl') && !shaderFonte(e.c.shader, 'wgsl')) return false
       if (m?.aguaSuperficie && (!R3D.lagoMaterial(m) || e.rx || e.rz || shaderFonte(e.c.shader, 'wgsl') || ++lagos > 1 || altura < (e.y || 0))) return false
       if (m && (m.texViva || (m.reflexo && !m.aguaSuperficie) || (m.tex && (m.texAlfa === 'luz' || m.relevo > 0)) ||
-        m.naCamera || m.arred || (m.shape === 'terreno' && m.tex) || m.shape === 'model' || m.estilo === 'realista' ||
+        m.naCamera || m.arred || (m.shape === 'terreno' && m.tex) || m.estilo === 'realista' ||
         (m.outline && !m.ondulaPeixe))) return false
       const l = e.c.light
       if (!l) continue
@@ -815,16 +832,20 @@ class RuneRendererGPU {
     const usadas = new Set()
     const terrenos = new Set()
     const transparentes = []
+    this.esqueleto?.iniciarQuadro()
     for (const e of (o.extra || []).concat(o.ents)) {
-      const m = e.c.mesh || this.guia(e, o)
+      let m = e.c.mesh || this.guia(e, o)
       if (!m || e === lago || e.hide || e.active === false) continue
       const terr = m.shape === 'terreno' ? this.terrenoDe(m, o, usadas) : null
       if (terr) terrenos.add(m.ter)
       const g = terr ? terr.geo : this.r.geoBase(m, o.assets, e).g
-      const gpu = this.geometria(g, m.suave)
+      if (m.shape === 'model') m = RuneRendererGPU.materialModelo(m, g, o)
+      const sk = o.skins?.get(e)
+      if (sk?.mats?.length && !this.esqueleto) this.esqueleto = new RuneEsqueletoGPU(this.d)
+      const gpu = sk?.mats?.length ? this.esqueleto.geometria(e, g, sk, this.r) : this.geometria(g, m.suave)
       const textura = this.texturaDe(m, o, usadas).bind
       const terrenoBind = terr?.bind || this.semTerrenoBind
-      const dupla = m.shape === 'plane' || m.shape === 'editavel'
+      const dupla = m.shape === 'plane' || m.shape === 'editavel' || m.shape === 'model'
       if ((m.alpha ?? 1) < 1 || m.texAlfa === 'suave' || m.texAlfa === 'somar') {
         const dist = ((e.x || 0) - C.eye[0]) ** 2 + ((e.y || 0) - C.eye[1]) ** 2 + ((e.z || 0) - C.eye[2]) ** 2
         transparentes.push({ g: gpu, textura, terrenoBind, sombra: m.sombra === false ? 0 : 1, ents: [[e, m]], misturar: m.texAlfa === 'somar' ? 2 : 1, dist, dupla })
@@ -835,6 +856,7 @@ class RuneRendererGPU {
       if (!materiais.has(textura)) materiais.set(textura, [[], [], terrenoBind])
       materiais.get(textura)[m.sombra === false ? 1 : 0].push([e, m])
     }
+    this.esqueleto?.finalizarQuadro()
     for (const [id, g] of this.terrenos) if (!terrenos.has(id)) {
       this.soltarTerreno(g)
       this.terrenos.delete(id)
@@ -849,8 +871,8 @@ class RuneRendererGPU {
     const opacos = Array.from(porGeo, ([g, materiais]) => Array.from(materiais, ([textura, [sombra, semSombra, terrenoBind]]) => {
       const ents = sombra.concat(semSombra)
       const shape = ents[0][1].shape
-      const lod = o.scene.lodAdaptativo === true && shape === 'sphere' && ents.every(([, m]) => !m.geo && !m.arred && !m.gizmo)
-      return { g, textura, terrenoBind, sombra: sombra.length, ents, lod, dupla: shape === 'plane' || shape === 'editavel', contorno: ents.some(([, m]) => m.outline > 0) }
+      const lod = !g.animada && o.scene.lodAdaptativo === true && shape === 'sphere' && ents.every(([, m]) => !m.geo && !m.arred && !m.gizmo)
+      return { g, textura, terrenoBind, sombra: sombra.length, ents, lod, dupla: shape === 'plane' || shape === 'editavel' || shape === 'model', contorno: ents.some(([, m]) => m.outline > 0) }
     })).flat()
     transparentes.sort((a, b) => b.dist - a.dist)
     return { opacos, transparentes }
@@ -881,7 +903,8 @@ class RuneRendererGPU {
       for (const [e, m] of l.ents) {
         const W = this.r.model(e, m)
         const inv = R3D.M.inv(W)
-        const cor = R3D.hex(m.color).map(c => c * (m.brilhoFator ?? 1))
+        const corMaterial = m.corModelo ? R3D.hex(m.corModelo) : null
+        const cor = R3D.hex(m.color).map((c, k) => c * (corMaterial?.[k] ?? 1) * (m.brilhoFator ?? 1))
         const est = m.estilo || (m.toon === false ? 'suave' : 'cartoon')
         const j = i++ * stride
         dados.set(W, j)
@@ -893,7 +916,7 @@ class RuneRendererGPU {
         dados.set([...cor, slot, glow, (est === 'cartoon' ? 1 : 0) + (m.plano ? 2 : 0), m.semLuz ? 1 : 0, onda], j + 28)
         const centro = R3D.M.xf(W, ...l.g.centro, 1)
         const escala = Math.max(Math.abs(e.sx ?? 1), Math.abs(e.sy ?? 1), Math.abs(e.sz ?? 1), m.gizmo || 0)
-        const tam = m.geo?.raw ? 1e12 : (l.g.raio + (m.ondulaPeixe ? 0.2 : 0)) * escala + Math.max(0, onda) * (3.4 + 4 * Math.max(0.5, escala))
+        const tam = l.g.animada || m.geo?.raw ? 1e12 : (l.g.raio + (m.ondulaPeixe ? 0.2 : 0)) * escala + Math.max(0, onda) * (3.4 + 4 * Math.max(0.5, escala))
         dados.set([centro[0], centro[1], centro[2], tam], j + 36)
         const tm = m.texModo || 'auto'
         const flat = !m.shape || ['cube', 'plane', 'editavel'].includes(m.shape)
@@ -1260,6 +1283,7 @@ class RuneRendererGPU {
     const volume = this.raiosVolume(o, C, solVp)
     const raios = R3D.raiosNaTela(o, C)
     const cmd = this.d.createCommandEncoder()
+    this.esqueleto?.deformar(cmd)
     if (recorte) this.recortar(cmd, lotesOpacos, C, totalOpacos + transparentes.length)
     const usaParticulas = !!o.parts?.length
     if (usaParticulas) {
@@ -1384,6 +1408,7 @@ class RuneRendererGPU {
     this.branco.destroy()
     this.pos.liberar()
     this.particulas?.liberar()
+    this.esqueleto?.liberar()
     this.semTerreno.destroy()
     for (const g of this.terrenos.values()) this.soltarTerreno(g)
     this.terrenos.clear()
