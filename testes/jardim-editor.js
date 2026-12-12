@@ -54,10 +54,19 @@ async function testar () {
         }
         quadros.push({ backend: r.backend, azul, preto, canvas: r.canvasAtual !== VIEW.cv3 && r.canvasAtual.parentNode === VIEW.host })
       }
-      return { quadros, gpuErros }
+      const filtro = R.newEntity('Prévia de filtro', '3d')
+      filtro.c.filtroTela = R.newComp('filtroTela')
+      scene().ents.push(filtro)
+      select(filtro.id)
+      await VIEW.r3.gpu?.concluido
+      VIEW.draw()
+      const previaFiltro = { vista: VIEW.r3.backend, previa: VIEW.fp3?.backend }
+      await estado.device.queue.onSubmittedWorkDone()
+      return { quadros, gpuErros, previaFiltro }
     })
     assert.deepEqual(erros, [])
     assert.deepEqual(dados.gpuErros, [])
+    assert.deepEqual(dados.previaFiltro, { vista: 'webgpu', previa: 'webgl2' })
     for (const quadro of dados.quadros) {
       assert.equal(quadro.backend, 'webgpu')
       assert.equal(quadro.canvas, true)
