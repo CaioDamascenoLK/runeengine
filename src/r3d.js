@@ -3824,12 +3824,8 @@ void main() {
       }
       return this.geoFor(m, o.assets, e)
     }
-    skinned (e, G, sk) {
-      if (!this.skc) this.skc = new WeakMap()
+    pesosEsqueleto (g, ossos, ws) {
       if (!this.skw) this.skw = new WeakMap()
-      const g = G.g
-      const os = sk.ossos
-      const ws = SK.sig(os)
       let wm = this.skw.get(g)
       if (!wm) {
         wm = new Map()
@@ -3838,7 +3834,7 @@ void main() {
       let W = wm.get(ws)
       if (!W) {
         if (g.skin && g.skin.ids) {
-          const idx = new Map(os.map((o, i) => [o.id, i]))
+          const idx = new Map(ossos.map((o, i) => [o.id, i]))
           const J = new Uint8Array(g.count * 4)
           const Wt = new Float32Array(g.count * 4)
           let k = 0
@@ -3851,10 +3847,17 @@ void main() {
             k++
           }
           W = { J, W: Wt }
-        } else W = SK.weights(g, os)
+        } else W = SK.weights(g, ossos)
         if (wm.size > 6) wm.delete(wm.keys().next().value)
         wm.set(ws, W)
       }
+      return W
+    }
+    skinned (e, G, sk) {
+      if (!this.skc) this.skc = new WeakMap()
+      const g = G.g
+      const ws = SK.sig(sk.ossos)
+      const W = this.pesosEsqueleto(g, sk.ossos, ws)
       const gl = this.gl
       let c = this.skc.get(e)
       if (!c || c.base !== g) {

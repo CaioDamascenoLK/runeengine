@@ -1,10 +1,14 @@
-RUNE ENGINE 1.32.18
+RUNE ENGINE 1.32.19
 ===================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.19
+- Em cenas compatíveis, a deformação das malhas por esqueleto agora
+  usa WebGPU. O mesmo resultado é usado na cena, na sombra e no reflexo.
 
 NOVO NA 1.32.18
 - Cardumes com mais de 200 peixes usam compute shaders em cenas WebGPU,
