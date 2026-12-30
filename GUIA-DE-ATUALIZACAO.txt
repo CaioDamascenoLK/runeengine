@@ -1,3 +1,9 @@
+1.32.20 | PEÇAS SEPARADAS NO GLB
+MODELO.importPecas cria um modelo por malha e um objeto por nó, com o pivô
+do nó. Os extras do .glb ficam em e.extras. O grupo guarda em extras.origem
+o quanto o modelo foi deslocado pra ficar centralizado.
+G.local escreve direto na matriz local do filho, sem depender do pai.
+
 1.31.5 | AVISO DE ATUALIZAÇÃO
 A Rune avisa sobre novas releases do GitHub. No Windows, o botão Atualizar
 baixa e confere o executável antes de substituir a versão em uso.

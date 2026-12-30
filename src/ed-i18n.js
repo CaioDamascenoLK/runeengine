@@ -191,6 +191,7 @@ Som quando leva tiro	Sound when hit
 Som quando morre	Sound when it dies
 apagado junto com os filhos	deleted along with its children
 Prende um objeto em outro (vira filho e acompanha). rune.prender(espada, heroi, "mão.D") prende num osso.	Attaches an object to another (it becomes a child and follows it). rune.prender(espada, heroi, "mão.D") attaches to a bone.
+Lê ou muda a posição e a rotação de um filho em relação ao pai, mesmo com o pai andando. Bom pra roda, biela, porta e torre.	Reads or changes a child's position and rotation relative to its parent, even while the parent moves. Good for wheels, rods, doors and turrets.
 Solta o objeto do pai; ele fica onde está.	Detaches the object from its parent; it stays where it is.
 O pai do objeto (ou null).	The object's parent (or null).
 Os filhos do objeto.	The object's children.
@@ -1808,6 +1809,7 @@ Tamanho no arquivo	Size in the file
 Está deitado (Z pra cima): virar pra Y pra cima	It is lying down (Z up): turn it to Y up
 Escala	Scale
 Sólido pela malha (dá pra andar em cima, como num mapa)	Solid by the mesh (you can walk on it, like a map)
+Manter as peças separadas (cada uma gira no próprio eixo)	Keep the parts separate (each one turns on its own pivot)
 Mapas de Counter-Strike e Half-Life usam polegadas: escala 0,0254 deixa tudo em metros.	Counter-Strike and Half-Life maps use inches: scale 0.0254 puts everything in meters.
 Importar modelo 3D	Import 3D model
 Importar	Import

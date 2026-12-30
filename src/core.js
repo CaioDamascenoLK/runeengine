@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.19'
+  const VERSION = '1.32.20'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -6421,6 +6421,7 @@ function aoClicar (e) {
       },
       prender: (filho, pai, osso) => G.prender(filho, pai, osso),
       soltar: filho => G.prender(filho, null),
+      local: (e, v) => G.local(e, v),
       pararMusica: f => G.stopMusic(f),
       volumeMusica: v => {
         G.musicVol = clamp(Number(v) || 0, 0, 1)
@@ -8088,6 +8089,28 @@ function aoClicar (e) {
     }
     hierAll () {
       if (this.temHier) hierPassa(this.ents, e => this.tresDe(e), (p, nome) => this.ossoMat(p, nome))
+    }
+    local (alvo, v) {
+      const e = this.find(alvo)
+      if (!e) return null
+      const p = e.pai ? this.ents.find(x => x._alive && x.id === e.pai) : null
+      const nomes = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz']
+      const tres = this.tresDe(e)
+      if (!p || this.tresDe(p) !== tres) {
+        for (const n of nomes) if (v && v[n] !== undefined) e[n] = Number(v[n]) || 0
+        return Object.fromEntries(nomes.map(n => [n, Number(e[n]) || 0]))
+      }
+      const H = tres ? H3 : H2
+      const st = e._hp
+      const osso = tres && e.paiOsso ? String(e.paiOsso) : ''
+      if (!st || st.pai !== p.id || st.osso !== osso || st.tres !== tres || !hierIgual(H.trs(e), st.ult)) hierPassa(this.ents, x => this.tresDe(x), (q, nome) => this.ossoMat(q, nome))
+      const o = {}
+      H.poe(o, e._hp.loc)
+      if (v) {
+        for (const n of nomes) if (v[n] !== undefined) o[n] = Number(v[n]) || 0
+        e._hp.loc = H.de(o)
+      }
+      return o
     }
     prender (f, p, osso) {
       const a = this.find(f)

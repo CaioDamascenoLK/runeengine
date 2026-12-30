@@ -1256,6 +1256,8 @@ const MODELO = {
     const zIn = temObj && !temGl ? h('input', { type: 'checkbox', checked: zup0 }) : null
     const sIn = h('input', { type: 'checkbox', checked: grande * k0 > 25 })
     const aIn = alvo ? h('input', { type: 'checkbox', checked: match >= 0.6 }) : null
+    const nPecas = sozinho && sozinho.tipo === 'gltf' && !nb ? this.nosComMalha(sozinho.json).length : 0
+    const pIn = nPecas > 1 && scene().mode === '3d' ? h('input', { type: 'checkbox', checked: false }) : null
     const mIn = jobs.length > 1 ? h('select', { class: 'in' }, h('option', { value: 'lado', selected: modo === 'lado' }, T('Lado a lado (pacote de modelos)')), h('option', { value: 'junto', selected: modo === 'junto' }, T('Cada um no seu lugar (partes da mesma cena)')), h('option', { value: 'recursos', selected: modo === 'recursos' }, T('Só nos Recursos (arrasto depois)'))) : null
     const tamanho = h('span', { class: 'hint' })
     const upd = () => {
@@ -1301,6 +1303,7 @@ const MODELO = {
       zIn ? h('label', { class: 'chk' }, zIn, h('span', null, T('Está deitado (Z pra cima): virar pra Y pra cima'))) : null,
       h('div', { class: 'f' }, h('label', null, T('Escala')), kIn),
       tamanho,
+      pIn ? h('label', { class: 'chk' }, pIn, h('span', null, `${T('Manter as peças separadas (cada uma gira no próprio eixo)')} · ${nPecas}`)) : null,
       h('label', { class: 'chk' }, sIn, h('span', null, T('Sólido pela malha (dá pra andar em cima, como num mapa)'))))
     const titulo = sozinho ? sozinho.nome : `${jobs.length} ${T('modelos')}`
     const ok = await modal({ title: `${T('Importar modelo 3D')}: ${titulo}`, body: corpo, wide: true, acts: [{ label: T('Cancelar'), value: false }, { label: T('Importar'), value: true, kind: 'pri' }] })
@@ -1398,6 +1401,10 @@ const MODELO = {
       }
       const B = modoF === 'junto' ? uni : nuc && j === sozinho ? (zup && j.tipo === 'obj' ? { lo: [nuc.lo[0], nuc.lo[2], -nuc.hi[1]], hi: [nuc.hi[0], nuc.hi[2], -nuc.lo[1]] } : nuc) : bx(j)
       const off = [-(B.lo[0] + B.hi[0]) / 2 * k, -B.lo[1] * k, -(B.lo[2] + B.hi[2]) / 2 * k]
+      if (pIn && pIn.checked) {
+        await this.importPecas(j, tex, k, off, sIn.checked, made, ents)
+        continue
+      }
       const a = { id: R.uid('a'), type: 'model', name: uniqueName(j.nome, ED.P.assets.map(x => x.name)), mats: tex }
       if (j.mdl) Object.assign(a, { eventos: j.mdl.eventos, presos: j.mdl.presos, caixas: j.mdl.caixas })
       let pronto = null
@@ -1496,6 +1503,114 @@ const MODELO = {
     touch()
     refresh('hier', 'insp')
     VIEW.dirty = true
+  },
+  nosComMalha (json) {
+    const nos = json.nodes || []
+    const vistos = new Set()
+    const pilha = ((json.scenes || [])[json.scene || 0] || {}).nodes
+    const fila = pilha ? pilha.slice() : nos.map((n, i) => i)
+    while (fila.length) {
+      const i = fila.shift()
+      if (vistos.has(i) || !nos[i]) continue
+      vistos.add(i)
+      fila.push(...(nos[i].children || []))
+    }
+    return Array.from(vistos).filter(i => nos[i].mesh !== undefined && json.meshes && json.meshes[nos[i].mesh])
+  },
+  separarMatriz (m) {
+    const eixo = c => [m[c * 4], m[c * 4 + 1], m[c * 4 + 2]]
+    const v = [eixo(0), eixo(1), eixo(2)]
+    const s = v.map(a => Math.hypot(a[0], a[1], a[2]) || 1)
+    const det = v[0][0] * (v[1][1] * v[2][2] - v[1][2] * v[2][1]) - v[0][1] * (v[1][0] * v[2][2] - v[1][2] * v[2][0]) + v[0][2] * (v[1][0] * v[2][1] - v[1][1] * v[2][0])
+    if (det < 0) s[0] = -s[0]
+    const u = v.map((a, i) => a.map(x => x / s[i]))
+    const g = 180 / Math.PI
+    const sx = Math.max(-1, Math.min(1, -u[2][1]))
+    const trava = Math.abs(sx) > 0.99999
+    const rx = Math.asin(sx)
+    const ry = trava ? Math.atan2(-u[0][2], u[0][0]) : Math.atan2(u[2][0], u[2][2])
+    const rz = trava ? 0 : Math.atan2(u[0][1], u[1][1])
+    return { p: [m[12], m[13], m[14]], r: [rx * g, ry * g, rz * g], s }
+  },
+  glbDaMalha (j, iMalha) {
+    const json = j.json
+    const troca = new Map()
+    const acessos = []
+    const usa = i => {
+      if (!troca.has(i)) {
+        troca.set(i, acessos.length)
+        acessos.push(json.accessors[i])
+      }
+      return troca.get(i)
+    }
+    const prims = (json.meshes[iMalha].primitives || []).map(p => {
+      const at = {}
+      for (const c of Object.keys(p.attributes || {})) at[c] = usa(p.attributes[c])
+      const o = { attributes: at }
+      if (p.indices !== undefined) o.indices = usa(p.indices)
+      if (p.material !== undefined) o.material = p.material
+      if (p.mode !== undefined) o.mode = p.mode
+      return o
+    })
+    return this.repack({ scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: prims }], accessors: acessos, bufferViews: json.bufferViews, materials: json.materials }, j.bufs)
+  },
+  async importPecas (j, tex, k, off, solido, made, ents) {
+    if (!ents.length) mark()
+    const trava = UNDO.trava
+    UNDO.trava = true
+    try {
+      await this.montarPecas(j, tex, k, off, solido, made, ents)
+    } finally {
+      UNDO.trava = trava
+    }
+  },
+  async montarPecas (j, tex, k, off, solido, made, ents) {
+    const GLx = R.R3D.GL
+    const json = j.json
+    const nos = json.nodes || []
+    const mundo = GLx.globals(json, nos.map(GLx.local)).G
+    const ids = this.nosComMalha(json)
+    const usados = new Set()
+    const porMalha = new Map()
+    const r4 = x => Math.round(x * 1e4) / 1e4
+    const raiz = makeEnt('empty', { x: 0, y: 0, z: 0 })
+    Object.assign(raiz, { name: j.nome, x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1, grupo: true })
+    const topo = nos.find(n => n.extras && (((json.scenes || [])[json.scene || 0] || {}).nodes || []).includes(nos.indexOf(n)))
+    raiz.extras = Object.assign({}, topo ? topo.extras : null, { origem: off.map(r4) })
+    ents.push(raiz)
+    for (const i of ids) {
+      const n = nos[i]
+      if (!porMalha.has(n.mesh)) {
+        const meus = {}
+        for (const p of json.meshes[n.mesh].primitives || []) {
+          const m = p.material !== undefined ? j.mats[p.material] : null
+          if (m && tex[m.nome]) meus[m.nome] = tex[m.nome]
+        }
+        const nome = uniqueName(`${j.nome} ${n.name || 'peça ' + (i + 1)}`, ED.P.assets.map(x => x.name))
+        const a = { id: R.uid('a'), type: 'model', name: nome, mats: meus, fmt: 'glb', src: await this.b64(this.glbDaMalha(j, n.mesh), 'model/gltf-binary'), ajuste: { escala: 1, off: [0, 0, 0] } }
+        ED.P.assets.push(a)
+        await ED.A.add(a)
+        made.push(a)
+        porMalha.set(n.mesh, a)
+      }
+      const t = this.separarMatriz(mundo[i])
+      const base = n.name || `${T('Peça')} ${i + 1}`
+      let nome = base
+      let q = 2
+      while (usados.has(nome)) {
+        nome = `${base} ${q}`
+        q++
+      }
+      usados.add(nome)
+      const e = makeEnt('model', { x: 0, y: 0, z: 0 })
+      e.name = nome
+      e.pai = raiz.id
+      Object.assign(e, { x: r4(t.p[0] * k + off[0]), y: r4(t.p[1] * k + off[1]), z: r4(t.p[2] * k + off[2]), rx: r4(t.r[0]), ry: r4(t.r[1]), rz: r4(t.r[2]), sx: r4(t.s[0] * k), sy: r4(t.s[1] * k), sz: r4(t.s[2] * k) })
+      if (n.extras) e.extras = n.extras
+      Object.assign(e.c.mesh, { shape: 'model', model: porMalha.get(n.mesh).id, tex: '', color: '#ffffff', toon: false, outline: 0, colisao: solido ? 'malha' : 'caixa' })
+      if (solido) e.solido = true
+      ents.push(e)
+    }
   },
   repack (json, bufs) {
     const views = json.bufferViews || []

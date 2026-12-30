@@ -80,6 +80,7 @@ const API = [
     ['rune.retanguloUI(el)', 'Onde um elemento HTML está, em unidades do jogo.'],
     ['rune.chamar("funcao", a, b)', 'Chama uma função dos módulos pelo nome.'],
     ['rune.prender(arma, mao)', 'Prende um objeto em outro (vira filho e acompanha). rune.prender(espada, heroi, "mão.D") prende num osso.'],
+    ['rune.local(roda, { rz: 90 })', 'Lê ou muda a posição e a rotação de um filho em relação ao pai, mesmo com o pai andando. Bom pra roda, biela, porta e torre.'],
     ['rune.soltar(arma)', 'Solta o objeto do pai; ele fica onde está.'],
     ['rune.pai(obj)', 'O pai do objeto (ou null).'],
     ['rune.filhos(obj)', 'Os filhos do objeto.']

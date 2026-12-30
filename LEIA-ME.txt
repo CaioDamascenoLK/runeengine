@@ -1,10 +1,19 @@
-RUNE ENGINE 1.32.19
+RUNE ENGINE 1.32.20
 ===================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.32.20
+- Ao importar um .glb com várias peças, dá pra marcar "Manter as peças
+  separadas": cada peça vira um objeto com o próprio nome e o próprio
+  eixo, tudo dentro de um grupo. Serve pra roda, biela, porta e torre.
+  A importação inteira conta como um passo só no desfazer.
+- No código: rune.local(peca) lê e rune.local(peca, { rz: 90 }) muda a
+  posição e a rotação de um filho em relação ao pai, mesmo com o pai
+  andando.
 
 NOVO NA 1.32.19
 - Em cenas compatíveis, a deformação das malhas por esqueleto agora
@@ -828,7 +837,7 @@ NOVO NA 1.12
     - Moldes guardam os filhos: arrastar o molde pra cena ou criar
       com rune.criar traz tudo montado.
     - No código: rune.prender(arma, mao), rune.soltar(arma),
-      rune.pai(obj) e rune.filhos(obj). Destruir o pai destrói os
+      rune.pai(obj), rune.filhos(obj) e rune.local(obj, { rz: 90 }). Destruir o pai destrói os
       filhos.
 - Camadas de desenho no 2D: Fundo, Jogo, Frente e Efeitos (dá pra
   criar, renomear e reordenar nas configurações da cena). Cada
