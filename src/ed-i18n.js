@@ -192,6 +192,16 @@ Som quando morre	Sound when it dies
 apagado junto com os filhos	deleted along with its children
 Prende um objeto em outro (vira filho e acompanha). rune.prender(espada, heroi, "mão.D") prende num osso.	Attaches an object to another (it becomes a child and follows it). rune.prender(espada, heroi, "mão.D") attaches to a bone.
 Lê ou muda a posição e a rotação de um filho em relação ao pai, mesmo com o pai andando. Bom pra roda, biela, porta e torre.	Reads or changes a child's position and rotation relative to its parent, even while the parent moves. Good for wheels, rods, doors and turrets.
+Cria um objeto do zero no meio do jogo, sem precisar de um modelo na cena.	Creates an object from scratch during the game, with no template needed in the scene.
+Cria ou troca uma malha feita por código (triângulos em p). Devolve o id pra usar em mesh.model com shape: 'model'. rune.malha('ponte', null) apaga.	Creates or replaces a mesh made by code (triangles in p). Returns the id to use in mesh.model with shape: 'model'. rune.malha('ponte', null) deletes it.
+Usa um canvas como textura parada. Devolve o id pra usar em mesh.tex. Chame de novo quando o desenho mudar.	Uses a canvas as a still texture. Returns the id to use in mesh.tex. Call it again when the drawing changes.
+Fecha e começa o jogo todo do zero, com os módulos novos em folha (rune.reiniciar() recomeça só a cena).	Closes and starts the whole game over, with fresh modules (rune.reiniciar() only restarts the scene).
+Põe o objeto direto numa matriz 4×4 do mundo (16 números). Rápido pra muita peça mexendo. rune.matriz(obj, null) volta ao normal.	Places the object straight at a 4×4 world matrix (16 numbers). Fast for many moving parts. rune.matriz(obj, null) goes back to normal.
+Onde um ponto do mundo aparece na tela, ou null se estiver atrás da câmera.	Where a world point shows on the screen, or null if it is behind the camera.
+O raio que sai da câmera por um ponto da tela: { o, d }.	The ray leaving the camera through a screen point: { o, d }.
+Enxerga até (metros no 3D; 0 = 500)	Sees up to (metres in 3D; 0 = 500)
+Corta mais perto que (metros no 3D; 0 = 0,05)	Cuts anything closer than (metres in 3D; 0 = 0.05)
+Sol: sombra até quantos metros em volta (0 = automático)	Sun: shadows up to how many metres around (0 = automatic)
 Solta o objeto do pai; ele fica onde está.	Detaches the object from its parent; it stays where it is.
 O pai do objeto (ou null).	The object's parent (or null).
 Os filhos do objeto.	The object's children.

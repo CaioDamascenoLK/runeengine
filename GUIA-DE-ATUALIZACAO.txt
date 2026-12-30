@@ -1,3 +1,9 @@
+1.33.0 | MUNDOS GRANDES E MALHAS EM JOGO
+Câmera: campos longe e perto (0 mantém 500 e 0,05). Sol: sombraLonge
+(0 mantém o automático). Quem usa esses campos desenha em WebGL2.
+Malhas e texturas criadas em jogo vivem em G.assets com ids malha:nome e
+textura:nome, e somem quando o jogo para.
+
 1.32.20 | PEÇAS SEPARADAS NO GLB
 MODELO.importPecas cria um modelo por malha e um objeto por nó, com o pivô
 do nó. Os extras do .glb ficam em e.extras. O grupo guarda em extras.origem

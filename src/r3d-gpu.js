@@ -580,7 +580,7 @@ class RuneRendererGPU {
     const ceu = o.clima?.cena.ceu || o.scene.ceu || 'cor'
     const altura = o.cam.eye?.[1] ?? (o.cam.y || 0)
     const chovendo = o.chuva && (o.chuva.linhas?.length || o.chuva.molhado > 0.001 || o.chuva.pingos > 0.001)
-    if (!r.v2 || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || chovendo ||
+    if (!r.v2 || o.cam.longe || o.cam.perto || o.grid || o.hitboxes || o.sel?.length || o.transparent || o.retro || chovendo ||
       (o.agua && altura < (Number(o.agua.nivel) || 0)) ||
       (o.parts?.length && typeof o.look !== 'function') || o.liq?.length ||
       o.scene.oclusao || (ceu !== 'cor' && ceu !== 'clima' && !Object.hasOwn(R3D.SKY, ceu))) return false
@@ -603,7 +603,7 @@ class RuneRendererGPU {
         (m.outline && !m.ondulaPeixe))) return false
       const l = e.c.light
       if (!l) continue
-      if (l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false
+      if (l.sombraLonge || l.chama || l.acendeNoite || (l.tipo !== 'sol' && R3D.fazSombra(e))) return false
       if (l.tipo === 'sol' && R3D.fazSombra(e) && ++solares > 1) return false
     }
     return true

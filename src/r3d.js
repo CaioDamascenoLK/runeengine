@@ -3790,10 +3790,13 @@ void main() {
     }
     upload (g) {
       const gl = this.gl
+      const feitos = new Map()
       const buf = a => {
+        if (feitos.has(a)) return feitos.get(a)
         const b = gl.createBuffer()
         gl.bindBuffer(gl.ARRAY_BUFFER, b)
         gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW)
+        feitos.set(a, b)
         return b
       }
       return { g, p: buf(g.p), n: buf(g.n), s: buf(g.sm), u: buf(g.uv), f: g.fn ? buf(g.fn) : null, l: g.uv2 ? buf(g.uv2) : null, count: g.count }
@@ -4719,13 +4722,14 @@ void main() {
       if (sun) {
         const e = sun[0]
         const d = lightDir(e, o.ents)
-        const R = Math.max(8, Math.min(80, Number(e.c.light.range) > 8 ? Number(e.c.light.range) : 24))
+        const longe = Number(e.c.light.sombraLonge) || 0
+        const R = longe > 0 ? Math.max(8, Math.min(3000, longe)) : Math.max(8, Math.min(80, Number(e.c.light.range) > 8 ? Number(e.c.light.range) : 24))
         const fw = C.fw || [0, 0, -1]
         const up = Math.abs(d[1]) > 0.99 ? [0, 0, 1] : [0, 1, 0]
         const rt = norm3([d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]])
         const uv = [rt[1] * d[2] - rt[2] * d[1], rt[2] * d[0] - rt[0] * d[2], rt[0] * d[1] - rt[1] * d[0]]
         const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-        const far = 200
+        const far = longe > 0 ? Math.max(200, longe * 5) : 200
         const cs = this.castSig(casters)
         const fit = (Rk, T, key, base) => {
           const tx = 2 * Rk / T.size
@@ -4746,9 +4750,13 @@ void main() {
           }
           return VP
         }
-        const at = (k) => o.cam.target || [C.eye[0] + fw[0] * k, C.eye[1] + fw[1] * k, C.eye[2] + fw[2] * k]
+        const foco = Number(o.cam.foco) || 0
+        const at = (kp) => {
+          const k = foco > 0 ? foco : kp
+          return o.cam.target || [C.eye[0] + fw[0] * k, C.eye[1] + fw[1] * k, C.eye[2] + fw[2] * k]
+        }
         S.sunVP = fit(R, S.sun, 'sun', at(R * 0.6))
-        const R0 = Math.min(8, R * 0.4)
+        const R0 = longe > 0 ? Math.max(4, R * 0.3) : Math.min(8, R * 0.4)
         S.sunN = R > R0 * 1.5 ? 2 : 1
         if (S.sunN > 1) S.sunVP0 = fit(R0, S.sun0, 'sun0', at(R0 * 0.55))
         sunIdx = sun[1]
@@ -4797,7 +4805,7 @@ void main() {
       gl.activeTexture(gl.TEXTURE0)
     }
     camera (cam, w, h) {
-      const P = M.persp((cam.fov || 60) * Math.PI / 180, w / Math.max(1, h), 0.05, 500)
+      const P = M.persp((cam.fov || 60) * Math.PI / 180, w / Math.max(1, h), Number(cam.perto) > 0 ? Number(cam.perto) : 0.05, Number(cam.longe) > 0 ? Number(cam.longe) : 500)
       let V
       let eye
       if (cam.eye) {
@@ -5789,6 +5797,7 @@ void main() {
       return hor
     }
     model (e, m) {
+      if (e._W && !m.gizmo) return e._W
       const cm = this.camMs ? this.camMs.get(e) : null
       if (cm) return cm
       const k = m.gizmo || 1
@@ -6084,7 +6093,7 @@ void main() {
         const sx = e.sx, sy = e.sy, sz = e.sz
         const r = b.r * Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) + Math.max(0, Number(m.outline) || 0) * 3 + Math.max(0, Number(m.balanco) || 0) * 1.5 + 0.05
         let wx = (e.x || 0) + sx * b.x, wy = (e.y || 0) + sy * b.y, wz = (e.z || 0) + sz * b.z
-        if ((b.x || b.y || b.z) && (e.rx || e.ry || e.rz)) {
+        if (e._W || ((b.x || b.y || b.z) && (e.rx || e.ry || e.rz))) {
           const W = this.model(e, m)
           wx = W[0] * b.x + W[4] * b.y + W[8] * b.z + W[12]
           wy = W[1] * b.x + W[5] * b.y + W[9] * b.z + W[13]

@@ -1,10 +1,22 @@
-RUNE ENGINE 1.32.20
-===================
+RUNE ENGINE 1.33.0
+==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.33.0
+- Mundos grandes: a câmera tem "Enxerga até", pra passar dos 500 metros,
+  e o Sol tem "sombra até quantos metros em volta".
+- Cenário feito por código: rune.malha cria ou troca uma malha durante o
+  jogo, rune.textura usa um canvas como textura parada e rune.novo cria
+  um objeto do zero.
+- rune.matriz põe um objeto direto numa matriz do mundo, rápido pra jogos
+  com muita peça mexendo.
+- rune.projetar diz onde um ponto do mundo aparece na tela, e
+  rune.raioDaTela faz o caminho de volta.
+- rune.reiniciarJogo começa o jogo inteiro do zero.
 
 NOVO NA 1.32.20
 - Ao importar um .glb com várias peças, dá pra marcar "Manter as peças

@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.32.20'
+  const VERSION = '1.33.0'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -4099,14 +4099,14 @@ function aoClicar (e) {
     text: { label: 'Texto', fields: [['text', 'text', 'Olá, Rune!', 'Texto'], ['font', 'font', '', 'Fonte'], ['size', 'num', 48, 'Tamanho'], ['color', 'color', '#ffffff', 'Cor'], ['bold', 'bool', true, 'Negrito'], ['align', 'select', 'center', 'Alinhamento', [['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']]], ['stroke', 'color', '#05030a', 'Contorno'], ['line', 'num', 0, 'Espessura do contorno'], ['wrap', 'num', 0, 'Quebrar linha em (0 = não)'], ['alpha', 'range', 1, 'Opacidade', [0, 1, 0.05]]] },
     mesh: { label: 'Malha 3D', only: '3d', fields: [['shape', 'select', 'cube', 'Forma', [['cube', 'Cubo'], ['sphere', 'Esfera'], ['plane', 'Plano'], ['cylinder', 'Cilindro'], ['cone', 'Cone'], ['torus', 'Rosca'], ['prisma', 'Telhado (prisma)'], ['rampa', 'Rampa'], ['piramide', 'Pirâmide'], ['editavel', 'Malha editável (modelada aqui)'], ['terreno', 'Terreno (relevo)'], ['model', 'Modelo OBJ']]], ['model', 'model', '', 'Modelo'], ['color', 'color', '#b48cff', 'Cor'], ['arred', 'num', 0, 'Arredondar cantos'], ['arredSeg', 'range', 3, 'Curva do arredondado', [1, 8, 1]], ['suave', 'select', 'auto', 'Suavizar', [['auto', 'Nas curvas (automático)'], ['facetado', 'Não (facetado)'], ['tudo', 'Tudo']]], ['tex', 'image', '', 'Textura'], ['texViva', 'str', '', 'Textura viva (câmera de vigilância: cam:Nome; canvas da página: #id; qualquer elemento: html:#id; ou nome de rune.texturaViva)'], ['texVivaSuave', 'bool', false, 'Textura viva suave (filtro linear, melhor quando a imagem é maior que o objeto na tela)'], ['brilhoVar', 'str', '', 'Brilho segue variável CSS (ex.: --lamp)'], ['brilhoVarEl', 'str', '', 'Elemento da variável (seletor; vazio = página)'], ['brilhoVarK', 'num', 1, 'Quanto escurece quando a variável cai'], ['molha', 'bool', true, 'Molha na chuva'], ['cobreChuva', 'bool', true, 'Bloqueia chuva'], ['reflexo', 'range', 0, 'Reflexo de verdade (espelho, água, piso polido)', [0, 1, 0.05]], ['reflexoOnda', 'range', 0, 'Ondular o reflexo (água)', [0, 1, 0.05]], ['aguaSuperficie', 'bool', false, 'Superfície de água'], ['espumaAgua', 'range', 0.72, 'Espuma nas margens', [0, 1, 0.05]], ['brilhoNoite', 'bool', false, 'Brilho só de noite (janela, poste, letreiro; precisa do Clima)'], ['luzCor', 'color', '#ffd08a', 'Cor da luz das janelas'], ['balanco', 'range', 0, 'Balançar (alga, grama, bandeira)', [0, 1.5, 0.05]], ['texAlfa', 'select', 'recorte', 'Partes transparentes da textura', [['recorte', 'Recortar (grade, folhagem, sprite pixelado)'], ['suave', 'Suave (vidro, brilho, fumaça, chuva, bordas macias)'], ['somar', 'Somar luz (brilho, fogo, holograma)'], ['luz', 'Luz (janelas acesas: o transparente da textura acende)']]], ['texModo', 'select', 'auto', 'Como a textura cobre', [['auto', 'Automático (repete, ou estica caixote, poça, placa…)'], ['tamanho', 'Repetir pelo tamanho do objeto'], ['mundo', 'Alinhar com o mundo (blocos emendam)'], ['esticar', 'Esticar uma vez em cada face'], ['pintura', 'Pintura (mapa do próprio modelo)']]], ['texTam', 'num', 1, 'Tamanho da textura (em unidades)'], ['texGiro', 'bool', false, 'Girar textura 90°'], ['tile', 'num', 1, 'Repetir textura'], ['relevo', 'range', 0, 'Relevo da textura', [0, 1, 0.05]], ['estilo', 'select', 'cartoon', 'Material', [['cartoon', 'Cartoon (faixas de luz)'], ['suave', 'Suave'], ['realista', 'Realista (PBR: metal e brilho)']]], ['metal', 'range', 0, 'Metálico', [0, 1, 0.05]], ['rugoso', 'range', 0.5, 'Rugosidade', [0, 1, 0.05]], ['toon', 'bool', true, 'Sombreamento cartoon'], ['sombra', 'bool', true, 'Faz sombra'], ['luzPronta', 'bool', true, 'Usar a luz pronta do mapa'], ['luzForca', 'range', 1, 'Força da luz pronta', [0.2, 3, 0.05]], ['naCamera', 'bool', false, 'Preso na câmera (arma na mão)'], ['colisao', 'select', 'caixa', 'Colisão (quando Sólido)', [['caixa', 'Automática (cilindro e esfera ficam redondos)'], ['bloco', 'Caixa (mais rápida)'], ['malha', 'Malha exata (mapas, rampas, escadas)'], ['nenhuma', 'Nenhuma (tiros e objetos atravessam)']]], ['outline', 'num', 0.04, 'Contorno'], ['glow', 'range', 0, 'Brilho próprio', [0, 1, 0.05]], ['alpha', 'range', 1, 'Opacidade', [0, 1, 0.05]]] },
     shader: { label: 'Shader', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['preset', 'select', 'holograma', 'Preset do shader', [['livre', 'Personalizado'], ...Object.entries(SHADER_PRESETS).map(([id, p]) => [id, p[0]])]], ['glsl', 'shadercode', '', 'GLSL (WebGL2)'], ['wgsl', 'shadercode', '', 'WGSL (WebGPU)']] },
-    light: { label: 'Luz', fields: [['tipo', 'select', 'ponto', 'Tipo', [['ponto', 'Ponto (lâmpada)'], ['cone', 'Cone (lanterna, holofote)'], ['sol', 'Sol (direcional)']]], ['color', 'color', '#ffd9a0', 'Cor'], ['power', 'num', 1.5, 'Intensidade'], ['range', 'num', 8, 'Alcance'], ['angulo', 'range', 35, 'Abertura do cone', [3, 85, 1]], ['suave', 'range', 0.3, 'Borda suave', [0, 1, 0.01]], ['alvo', 'entity', '', 'Apontar para'], ['chama', 'range', 0, 'Tremular como fogo', [0, 1, 0.01]], ['feixe', 'range', 0, 'Feixe visível no ar', [0, 1, 0.01]], ['raios', 'range', 0, 'Raios de luz', [0, 3, 0.05]], ['raiosCor', 'color', '#ffe6af', 'Cor dos raios'], ['raiosDensidade', 'range', 0.7, 'Densidade dos raios', [0.1, 1.5, 0.05]], ['raiosDecaimento', 'range', 0.85, 'Decaimento dos raios', [0.05, 1, 0.05]], ['raiosNeblina', 'bool', false, 'Raios só com neblina'], ['alto', 'num', 0, 'Altura da luz'], ['sombra', 'bool', true, 'Sombras (objetos bloqueiam a luz)'], ['acendeNoite', 'bool', false, 'Acende só de noite (precisa do Clima)'], ['forcaSombra', 'range', 1, 'Força da sombra', [0, 1, 0.05]], ['bordaSombra', 'range', 0.35, 'Borda da sombra (dura ↔ suave)', [0, 1, 0.05]]] },
+    light: { label: 'Luz', fields: [['tipo', 'select', 'ponto', 'Tipo', [['ponto', 'Ponto (lâmpada)'], ['cone', 'Cone (lanterna, holofote)'], ['sol', 'Sol (direcional)']]], ['color', 'color', '#ffd9a0', 'Cor'], ['power', 'num', 1.5, 'Intensidade'], ['range', 'num', 8, 'Alcance'], ['angulo', 'range', 35, 'Abertura do cone', [3, 85, 1]], ['suave', 'range', 0.3, 'Borda suave', [0, 1, 0.01]], ['alvo', 'entity', '', 'Apontar para'], ['chama', 'range', 0, 'Tremular como fogo', [0, 1, 0.01]], ['feixe', 'range', 0, 'Feixe visível no ar', [0, 1, 0.01]], ['raios', 'range', 0, 'Raios de luz', [0, 3, 0.05]], ['raiosCor', 'color', '#ffe6af', 'Cor dos raios'], ['raiosDensidade', 'range', 0.7, 'Densidade dos raios', [0.1, 1.5, 0.05]], ['raiosDecaimento', 'range', 0.85, 'Decaimento dos raios', [0.05, 1, 0.05]], ['raiosNeblina', 'bool', false, 'Raios só com neblina'], ['alto', 'num', 0, 'Altura da luz'], ['sombra', 'bool', true, 'Sombras (objetos bloqueiam a luz)'], ['acendeNoite', 'bool', false, 'Acende só de noite (precisa do Clima)'], ['forcaSombra', 'range', 1, 'Força da sombra', [0, 1, 0.05]], ['bordaSombra', 'range', 0.35, 'Borda da sombra (dura ↔ suave)', [0, 1, 0.05]], ['sombraLonge', 'num', 0, 'Sol: sombra até quantos metros em volta (0 = automático)']] },
     mole: { label: 'Corpo mole', fields: [['tipo', 'select', 'gelatina', 'Tipo', [['gelatina', 'Gelatina'], ['pano', 'Pano'], ['corda', 'Corda']]], ['w', 'num', 120, 'Largura'], ['h', 'num', 120, 'Altura ou comprimento'], ['seg', 'range', 6, 'Detalhe', [3, 14, 1]], ['vertices', 'range', 0, 'Vértices na largura (0 = pelo Detalhe)', [0, 80, 1]], ['rigidez', 'range', 0.5, 'Firmeza (não estica)', [0.05, 1, 0.01]], ['dobra', 'range', 0.25, 'Dureza pra dobrar (seda ↔ couro)', [0, 1, 0.01]], ['peso', 'range', 1, 'Peso', [0.1, 3, 0.05]], ['atrito', 'range', 0.5, 'Atrito (escorrega ↔ gruda)', [0, 1, 0.01]], ['ar', 'range', 0.015, 'Resistência do ar', [0, 0.3, 0.005]], ['precisao', 'range', 12, 'Precisão (mais = menos elástico, mais pesado)', [2, 40, 1]], ['espessura', 'num', 0, 'Espessura na colisão (0 = automática)'], ['color', 'color', '#7ef3c5', 'Cor'], ['preso', 'select', 'topo', 'Preso em', [['topo', 'Em cima'], ['cantos', 'Nos cantos de cima'], ['lado', 'Num lado (bandeira)'], ['nada', 'Solto']]], ['vento', 'num', 0, 'Vento'], ['alvo', 'entity', '', 'Ponta amarrada em'], ['grossura', 'num', 0.04, 'Grossura da corda (3D)']] },
     fps: { label: 'Jogador FPS', only: '3d', fields: [['estilo', 'select', 'rune', 'Jeito de andar', [['rune', 'Normal (Shift corre)'], ['classico', 'Clássico, igual CS (embalo no ar, bhop, Shift anda devagar)'], ['nadar', 'Nadar (anda pra onde olha, Espaço sobe, Ctrl desce)']]], ['agachar', 'bool', true, 'Agachar com Ctrl'], ['speed', 'num', 5, 'Velocidade'], ['run', 'num', 9, 'Correndo (Shift)'], ['jump', 'num', 7, 'Força do pulo'], ['sens', 'range', 0.12, 'Sensibilidade do mouse', [0.02, 0.5, 0.01]], ['alto', 'num', 0.7, 'Altura dos olhos'], ['mira', 'bool', true, 'Mira na tela'], ['tiro', 'bool', true, 'Atirar com clique'], ['alcance', 'num', 60, 'Alcance do tiro'], ['cadencia', 'num', 0.15, 'Tempo entre tiros (s)']] },
     particles: { label: 'Partículas', fields: [['preset', 'select', 'fogo', 'Tipo', PART_OPTS], ['on', 'bool', true, 'Emitindo'], ['qtd', 'range', 1, 'Quantidade', [0, 4, 0.05]], ['tam', 'range', 1, 'Tamanho', [0.1, 5, 0.05]], ['vel', 'range', 1, 'Velocidade', [0, 4, 0.05]], ['vida', 'range', 1, 'Duração', [0.2, 4, 0.05]], ['area', 'range', 1, 'Área', [0, 12, 0.05]], ['alto', 'num', 0, 'Altura da saída'], ['c1', 'color', '#ffe28a', 'Cor inicial'], ['c2', 'color', '#ff3a14', 'Cor final'], ['alpha', 'range', 1, 'Opacidade', [0, 1, 0.05]]] },
     seguirHTML: { label: 'Seguir elemento da página', only: '3d', fields: [['seletor', 'str', '', 'Elemento da página (seletor CSS, ex.: #painel)'], ['copiar', 'bool', true, 'Copiar a aparência do elemento (ao vivo)'], ['opacidade', 'bool', true, 'Sumir quando o elemento some (opacidade)'], ['fps', 'num', 10, 'Cópias por segundo'], ['escala', 'num', 1.5, 'Resolução da cópia'], ['margem', 'num', 0, 'Margem da cópia (px, pega brilho que vaza)'], ['raiz', 'str', '', 'Mundo 3D do CSS (seletor; vazio = o pai 3D mais de fora)'], ['pxPorUnidade', 'num', 200, 'Pixels do CSS por unidade da Rune'], ['origemX', 'num', 0, 'Origem X (px do CSS)'], ['origemY', 'num', 0, 'Origem Y (px do CSS)'], ['origemZ', 'num', 0, 'Origem Z (px do CSS)'], ['afastar', 'num', 0.004, 'Afastar pra frente (unidades)'], ['parado', 'bool', false, 'O elemento não se mexe (calcula o lugar uma vez só)'], ['pausado', 'bool', false, 'Pausar a cópia (por código, pra poupar)']] },
     chuva: { label: 'Chuva', fields: [['on', 'bool', true, 'Chovendo'], ['modo', 'select', 'tela', 'Onde chove', [['tela', 'Na tela toda (por cima do jogo)'], ['mundo', 'No mundo 3D (gotas caem no mundo e molham o chão)'], ['malha', 'Na textura deste objeto 3D (janela, vidro, TV)']]], ['intensidade', 'range', 0.6, 'Quantidade de gotas', [0, 1, 0.05]], ['vento', 'range', 8, 'Vento (inclinação, graus)', [-45, 45, 1]], ['velocidade', 'range', 1, 'Velocidade', [0.2, 3, 0.05]], ['tamanho', 'range', 1, 'Tamanho das gotas', [0.3, 3, 0.05]], ['cor', 'color', '#c8dcff', 'Cor das gotas'], ['opacidade', 'range', 0.5, 'Opacidade', [0, 1, 0.05]], ['camadas', 'range', 3, 'Profundidade (camadas de gotas)', [1, 4, 1]], ['estilo', 'select', 'riscos', 'Desenho', [['riscos', 'Riscos finos'], ['pixel', 'Pixel (retrô)']]], ['respingos', 'bool', false, 'Respingos no chão'], ['relampago', 'bool', false, 'Relâmpagos'], ['relampagoCada', 'num', 12, 'Relâmpago a cada (segundos, em média)'], ['relampagoForca', 'range', 0.8, 'Força do clarão', [0, 1, 0.05]], ['relampagoCor', 'color', '#dfe8ff', 'Cor do clarão'], ['trovao', 'audio', '', 'Som do trovão'], ['molhar', 'range', 0.85, 'Quanto molha o chão (modo mundo)', [0, 1, 0.05]], ['pocas', 'range', 0.5, 'Poças (modo mundo)', [0, 1, 0.05]], ['secar', 'num', 40, 'Segundos pra secar quando a chuva para (0 = não seca)'], ['comecaMolhado', 'bool', true, 'Já começa molhado (modo mundo)'], ['raio', 'num', 14, 'Raio das gotas em volta da câmera (modo mundo)'], ['largura', 'num', 256, 'Largura da textura (modo objeto 3D)'], ['altura', 'num', 256, 'Altura da textura (modo objeto 3D)'], ['vidro', 'range', 0, 'Vidro atrás das gotas (modo objeto 3D)', [0, 1, 0.05]], ['vidroCor', 'color', '#1a2638', 'Cor do vidro']] },
     liquido: { label: 'Líquido', fields: [['preset', 'select', 'agua', 'Tipo', LIQ_OPTS], ['superficieContinua', 'bool', true, 'Superfície contínua da água'], ['modo', 'select', 'jato', 'Como sai', [['jato', 'Jato (torneira, cachoeira)'], ['bloco', 'Bloco que cai (balde)']]], ['on', 'bool', true, 'Saindo'], ['quantidade', 'range', 500, 'Quantidade de gotas', [20, 2000, 10]], ['vazao', 'range', 110, 'Gotas por segundo', [5, 600, 5]], ['forca', 'num', 0, 'Força do jato'], ['tamanho', 'num', 0, 'Tamanho da gota (0 = automático)'], ['w', 'num', 0, 'Largura do bloco'], ['h', 'num', 0, 'Altura do bloco'], ['viscosidade', 'range', -1, 'Grossura (-1 = do tipo)', [-1, 1, 0.01]], ['c1', 'color', '#2f8fff', 'Cor'], ['c2', 'color', '#bfe6ff', 'Cor da borda'], ['alpha', 'range', 0.9, 'Opacidade', [0.1, 1, 0.05]], ['repetir', 'bool', true, 'Repetir (gotas velhas voltam pra torneira)']] },
-    camera: { label: 'Câmera', fields: [['main', 'bool', true, 'Câmera principal'], ['zoom', 'num', 1, 'Zoom (2D)'], ['fov', 'num', 60, 'Campo de visão (3D)'], ['follow', 'entity', '', 'Seguir objeto'], ['smooth', 'range', 0.15, 'Suavidade', [0, 0.95, 0.01]]] },
+    camera: { label: 'Câmera', fields: [['main', 'bool', true, 'Câmera principal'], ['zoom', 'num', 1, 'Zoom (2D)'], ['fov', 'num', 60, 'Campo de visão (3D)'], ['longe', 'num', 0, 'Enxerga até (metros no 3D; 0 = 500)'], ['perto', 'num', 0, 'Corta mais perto que (metros no 3D; 0 = 0,05)'], ['follow', 'entity', '', 'Seguir objeto'], ['smooth', 'range', 0.15, 'Suavidade', [0, 0.95, 0.01]]] },
     ronda: { label: 'IA de ronda', fields: [['on', 'bool', true, 'Ligada'], ['rota', 'text', 'Palco\nCorredor\nPorta', 'Rota (nome de um objeto por linha; "A | B" sorteia; a última linha é a porta)'], ['modo', 'select', 'pular', 'Como anda', [['pular', 'Pula de ponto em ponto (some e aparece)'], ['andar', 'Anda até o próximo ponto']]], ['velocidade', 'num', 1.5, 'Velocidade andando (unidades por segundo)'], ['desviar', 'bool', false, 'Desviar das paredes (acha o caminho; modo Andar)'], ['girar', 'bool', true, 'Virar pra onde o ponto aponta'], ['intervalo', 'num', 5, 'Chance de andar a cada (segundos)'], ['niveis', 'str', '1:2, 2:5, 3:8, 4:12, 5:16, 6:20', 'Nível de IA por noite (noite:nível, de 0 a 20)'], ['porHora', 'num', 1, 'Nível a mais por hora'], ['varNoite', 'str', 'noite', 'Variável da noite'], ['varHora', 'str', 'hora', 'Variável da hora'], ['nivelFixo', 'num', -1, 'Nível fixo (-1 usa a tabela)'], ['espera', 'num', 4, 'Tempo na porta antes de atacar (segundos)'], ['bloqueio', 'str', '', 'Porta fechada quando esta variável for verdadeira (! inverte)'], ['aoBloquear', 'select', 'voltar', 'Se a porta estiver fechada', [['voltar', 'Volta pro começo da rota'], ['recuar', 'Volta um ponto'], ['esperar', 'Fica esperando na porta']]], ['congelaVisto', 'bool', false, 'Não anda enquanto aparece na câmera da tela'], ['estatica', 'num', 0.5, 'Estática na câmera quando ele some ou aparece (segundos)'], ['somPasso', 'audio', '', 'Som ao mudar de ponto'], ['aoMudar', 'str', '', 'Evento ao mudar de ponto'], ['aoBarrar', 'str', '', 'Evento quando a porta segura'], ['ataque', 'str', 'ataque', 'Evento do ataque']] },
     agua: { label: "Embaixo d'água", only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['corRasa', 'color', '#3cc4d0', 'Cor da água rasa (olhando pra cima)'], ['corFunda', 'color', '#052a4c', 'Cor da água funda (olhando pra baixo)'], ['visibilidade', 'num', 32, 'Até onde dá pra ver (metros)'], ['escurece', 'range', 0.03, 'Escurece com a profundidade', [0, 0.4, 0.005]], ['causticas', 'range', 1, 'Luz dançando no fundo (cáusticas)', [0, 3, 0.05]], ['causticaTam', 'num', 2.2, 'Tamanho do desenho das cáusticas (metros)'], ['raios', 'range', 1, 'Raios de sol na água', [0, 4, 0.05]], ['ondas', 'range', 1, 'Ondas da superfície', [0, 3, 0.05]], ['velocidade', 'range', 1, 'Velocidade da água', [0, 3, 0.05]], ['luz', 'color', '#fff2d6', 'Cor da luz do sol na água'], ['luzForca', 'range', 1, 'Força da luz do sol na água', [0, 3, 0.05]]] },
     navegar: { label: 'Navegação', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['modo', 'select', 'seguir', 'O que fazer', [['seguir', 'Perseguir o alvo'], ['fugir', 'Fugir do alvo'], ['ir', 'Ir até o alvo e parar'], ['vagar', 'Andar à toa por perto'], ['parado', 'Parado']]], ['alvo', 'entity', '', 'Alvo'], ['velocidade', 'num', 3, 'Velocidade'], ['correndo', 'num', 4.5, 'Velocidade quando vê o alvo'], ['alcance', 'num', 0, 'Só persegue de perto (distância; 0 = sempre)'], ['precisaVer', 'bool', false, 'Precisa enxergar o alvo (parede esconde)'], ['perdeu', 'select', 'vagar', 'Quando perde o alvo', [['vagar', 'Anda à toa'], ['parar', 'Para'], ['voltar', 'Volta pro lugar do começo']]], ['vagarRaio', 'num', 10, 'Raio pra andar à toa'], ['parar', 'num', 1.2, 'Para a esta distância do alvo'], ['raio', 'num', 0.4, 'Largura do corpo (raio)'], ['girar', 'bool', true, 'Virar pra onde anda'], ['recalcular', 'num', 0.4, 'Refaz o caminho a cada (segundos)'], ['aoAlcancar', 'str', '', 'Evento ao alcançar o alvo'], ['aoChegar', 'str', '', 'Evento ao chegar (modo Ir)'], ['aoVer', 'str', '', 'Evento ao ver o alvo'], ['aoPerder', 'str', '', 'Evento ao perder o alvo de vista']] },
@@ -6422,6 +6422,12 @@ function aoClicar (e) {
       prender: (filho, pai, osso) => G.prender(filho, pai, osso),
       soltar: filho => G.prender(filho, null),
       local: (e, v) => G.local(e, v),
+      malha: (nome, dados) => G.malha(nome, dados),
+      textura: (nome, tela, op) => G.textura(nome, tela, op),
+      novo: (nome, props, comps) => G.novo(nome, props, comps),
+      matriz: (e, m) => G.matriz(e, m),
+      projetar: (x, y, z) => G.projetar(x, y, z),
+      raioDaTela: (x, y) => G.raioDaTela(x, y),
       pararMusica: f => G.stopMusic(f),
       volumeMusica: v => {
         G.musicVol = clamp(Number(v) || 0, 0, 1)
@@ -6776,6 +6782,9 @@ function aoClicar (e) {
       },
       camadas: () => G.layers.slice(1).map(L => L.name),
       reiniciar: () => G.goto(G.scene.id),
+      reiniciarJogo: () => setTimeout(() => {
+        if (G.alive) G.restartGame()
+      }, 0),
       animar: (e, props, dur, ease) => new Promise(res => G.tween(G.find(e), props, dur === undefined ? 0.5 : dur, ease, res)),
       tocarAnimacao: (e, nome, o) => G.playAnim(e, nome, o),
       pararAnimacao: (e, mistura, camada) => G.stopAnim(e, mistura, camada),
@@ -8089,6 +8098,96 @@ function aoClicar (e) {
     }
     hierAll () {
       if (this.temHier) hierPassa(this.ents, e => this.tresDe(e), (p, nome) => this.ossoMat(p, nome))
+    }
+    esquece3 (id) {
+      for (const r of [this.r3, ...this.layers.map(L => L.r3)]) if (r && r.ok) r.forget(id)
+    }
+    malha (nome, d) {
+      const id = 'malha:' + nome
+      this.esquece3(id)
+      if (!d) {
+        this.assets.remove(id)
+        return ''
+      }
+      const f32 = a => a instanceof Float32Array ? a : Float32Array.from(a || [])
+      const p = f32(d.p)
+      const count = Math.floor(p.length / 3)
+      let n = d.n ? f32(d.n) : null
+      if (!n || n.length !== p.length) {
+        n = new Float32Array(p.length)
+        let i = 0
+        while (i + 8 < p.length) {
+          const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2]
+          const vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2]
+          const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
+          const l = Math.hypot(x, y, z) || 1
+          for (const k of [0, 3, 6]) {
+            n[i + k] = x / l
+            n[i + k + 1] = y / l
+            n[i + k + 2] = z / l
+          }
+          i += 9
+        }
+      }
+      const uv = d.uv && d.uv.length === count * 2 ? f32(d.uv) : new Float32Array(count * 2)
+      const min = [Infinity, Infinity, Infinity]
+      const max = [-Infinity, -Infinity, -Infinity]
+      let i = 0
+      while (i < p.length) {
+        const c = i % 3
+        if (p[i] < min[c]) min[c] = p[i]
+        if (p[i] > max[c]) max[c] = p[i]
+        i++
+      }
+      if (!count) {
+        min.fill(0)
+        max.fill(0)
+      }
+      this.assets.meta[id] = { id, type: 'model', name: String(nome) }
+      this.assets.model[id] = { p, n, sm: n, fn: n, uv, count, min, max }
+      return id
+    }
+    textura (nome, cv, op) {
+      const id = 'textura:' + nome
+      this.esquece3(id)
+      if (!cv) {
+        this.assets.remove(id)
+        return ''
+      }
+      this.assets.meta[id] = { id, type: 'image', name: String(nome), filtro: op && op.nitido ? 'nitido' : 'suave' }
+      this.assets.img[id] = { frames: [cv], fps: 8, w: cv.width, h: cv.height }
+      return id
+    }
+    novo (nome, props, comps) {
+      const L = this.layers[0]
+      const d = Object.assign(newEntity(nome, L.is3D ? '3d' : '2d'), props || {})
+      for (const k of Object.keys(comps || {})) d.c[k] = Object.assign(COMP[k] ? newComp(k) : {}, comps[k])
+      d._L = L
+      const e = this.make(d)
+      e._src = e.id
+      this.ents.push(e)
+      this.begin(e)
+      return e
+    }
+    matriz (alvo, m) {
+      const e = this.find(alvo)
+      if (!e) return null
+      if (!m) {
+        delete e._W
+        return e
+      }
+      e._W = m
+      e.x = m[12]
+      e.y = m[13]
+      e.z = m[14]
+      return e
+    }
+    projetar (x, y, z) {
+      const q = this.r3 && this.r3.project(x, y, z)
+      return q ? { x: q[0] / this.k, y: q[1] / this.k } : null
+    }
+    raioDaTela (x, y) {
+      return (this.r3 && this.r3.ray(x * this.k, y * this.k)) || null
     }
     local (alvo, v) {
       const e = this.find(alvo)
@@ -11343,7 +11442,7 @@ function aoClicar (e) {
     cam3 (L, so) {
       const c = this.camEnt(L)
       const sh = L.idx ? [0, 0] : so.map(v => v * 0.01)
-      return c ? { x: c.x + sh[0], y: c.y + sh[1], z: c.z, rx: c.rx, ry: c.ry, rz: c.rz, fov: c.c.camera.fov } : { x: sh[0], y: 6 + sh[1], z: 12, rx: -26.6, ry: 0, rz: 0, fov: 60 }
+      return c ? { x: c.x + sh[0], y: c.y + sh[1], z: c.z, rx: c.rx, ry: c.ry, rz: c.rz, fov: c.c.camera.fov, longe: c.c.camera.longe, perto: c.c.camera.perto, foco: c.c.camera.foco } : { x: sh[0], y: 6 + sh[1], z: 12, rx: -26.6, ry: 0, rz: 0, fov: 60 }
     }
     chuvaEm3D (e) {
       const L = e._L || this.layers[0]
