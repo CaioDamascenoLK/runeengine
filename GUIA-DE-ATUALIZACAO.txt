@@ -1,3 +1,8 @@
+1.34.0 | CÓPIAS, COR POR VÉRTICE E ESCALA DO 3D
+rune.copias(obj, n, Float32Array, { x, y, z, raio }): 20 números por
+cópia, sendo 16 da matriz do mundo, 3 da cor e 1 livre. Chame de novo
+quando mexer. n = 0 esconde todas. rune.escala3D vale de 0.3 a 1.
+
 1.33.0 | MUNDOS GRANDES E MALHAS EM JOGO
 Câmera: campos longe e perto (0 mantém 500 e 0,05). Sol: sombraLonge
 (0 mantém o automático). Quem usa esses campos desenha em WebGL2.

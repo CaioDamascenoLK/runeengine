@@ -197,6 +197,8 @@ Cria ou troca uma malha feita por código (triângulos em p). Devolve o id pra u
 Usa um canvas como textura parada. Devolve o id pra usar em mesh.tex. Chame de novo quando o desenho mudar.	Uses a canvas as a still texture. Returns the id to use in mesh.tex. Call it again when the drawing changes.
 Fecha e começa o jogo todo do zero, com os módulos novos em folha (rune.reiniciar() recomeça só a cena).	Closes and starts the whole game over, with fresh modules (rune.reiniciar() only restarts the scene).
 Põe o objeto direto numa matriz 4×4 do mundo (16 números). Rápido pra muita peça mexendo. rune.matriz(obj, null) volta ao normal.	Places the object straight at a 4×4 world matrix (16 numbers). Fast for many moving parts. rune.matriz(obj, null) goes back to normal.
+Desenha n cópias da malha do objeto de uma vez. dados é um Float32Array com 20 números por cópia: matriz (16), cor (3) e um livre. Bom pra multidão e floresta.	Draws n copies of the object mesh at once. dados is a Float32Array with 20 numbers per copy: matrix (16), color (3) and one spare. Good for crowds and forests.
+Desenha o 3D em resolução menor (0.3 a 1) pra ganhar FPS. O HUD continua nítido. Sem número, devolve o valor atual.	Draws the 3D at a lower resolution (0.3 to 1) to gain FPS. The HUD stays sharp. With no number, returns the current value.
 Onde um ponto do mundo aparece na tela, ou null se estiver atrás da câmera.	Where a world point shows on the screen, or null if it is behind the camera.
 O raio que sai da câmera por um ponto da tela: { o, d }.	The ray leaving the camera through a screen point: { o, d }.
 Enxerga até (metros no 3D; 0 = 500)	Sees up to (metres in 3D; 0 = 500)

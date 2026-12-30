@@ -969,6 +969,7 @@ attribute vec4 aI1;
 attribute vec4 aI2;
 attribute vec4 aI3;
 attribute vec4 aIC;
+attribute vec4 aVC;
 uniform float uInst;
 uniform vec4 uVen;
 uniform vec4 uRetro;
@@ -1005,6 +1006,7 @@ void main() {
     oo = aIC.w * uO;
     vIC = aIC.rgb;
   }
+  vIC *= aVC.rgb;
   vec3 pos = aP;
   float cauda = clamp(pos.z + 0.08, 0.0, 0.6);
   pos.x += sin(uPeixe.y * 11.0 + dot(Mm[3].xz, vec2(1.7, 2.1)) - pos.z * 8.0) * cauda * cauda * uPeixe.x;
@@ -1438,12 +1440,17 @@ void main() {
   }
   const SVS = `attribute vec3 aP;
 attribute vec2 aU;
+attribute vec4 aI0;
+attribute vec4 aI1;
+attribute vec4 aI2;
+attribute vec4 aI3;
+uniform float uInst;
 uniform mat4 uM;
 uniform mat4 uVP;
 varying vec3 vW;
 varying vec2 vU;
 void main() {
-  vec4 w = uM * vec4(aP, 1.0);
+  vec4 w = (uInst > 0.5 ? mat4(aI0, aI1, aI2, aI3) : uM) * vec4(aP, 1.0);
   vW = w.xyz;
   vU = aU;
   gl_Position = uVP * w;
@@ -1756,6 +1763,7 @@ uniform vec4 uRefl;
 uniform vec4 uRefRes;
 uniform vec4 uClipP;
 uniform float uClipOn;
+uniform float uNFx;
 varying vec3 vIC;
 varying vec3 vN;
 varying vec3 vW;
@@ -1961,7 +1969,7 @@ __TERS__
     base = uCol * (c0 * w0 + c1 * tw.r + c2 * tw.g + c3 * tw.b);
   }
   vec3 N = normalize(vN);
-  if (!gl_FrontFacing) N = -N;
+  if (!gl_FrontFacing && uNFx < 0.5) N = -N;
   if (uNrmOn > 0.0 || (uBump > 0.001 && uUseTex > 0.5)) N = bumpN(N, vW, tuv);
   float wet = 0.0;
   float poca = 0.0;
@@ -3667,7 +3675,7 @@ void main() {
       if (!this.prog) throw erro || new Error('shader')
       this.lprog = this.program(LVS, LFS)
       this.loc = {}
-      for (const a of ['aP', 'aN', 'aS', 'aU', 'aF', 'aL', 'aI0', 'aI1', 'aI2', 'aI3', 'aIC']) this.loc[a] = gl.getAttribLocation(this.prog, a)
+      for (const a of ['aP', 'aN', 'aS', 'aU', 'aF', 'aL', 'aVC', 'aI0', 'aI1', 'aI2', 'aI3', 'aIC']) this.loc[a] = gl.getAttribLocation(this.prog, a)
       this.loc.uInst = gl.getUniformLocation(this.prog, 'uInst')
       this.inst = null
       const ia = ['aI0', 'aI1', 'aI2', 'aI3', 'aIC'].map(a => this.loc[a])
@@ -3681,7 +3689,7 @@ void main() {
           this.inst.dados = new Float32Array(20 * 256)
         }
       }
-      for (const u of ['uM', 'uV', 'uP', 'uO', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uPeixe', 'uRetro', 'uAfim']) this.loc[u] = gl.getUniformLocation(this.prog, u)
+      for (const u of ['uM', 'uV', 'uP', 'uO', 'uNFx', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uPeixe', 'uRetro', 'uAfim']) this.loc[u] = gl.getUniformLocation(this.prog, u)
       this.lloc = { aP: gl.getAttribLocation(this.lprog, 'aP'), uV: gl.getUniformLocation(this.lprog, 'uV'), uP: gl.getUniformLocation(this.lprog, 'uP'), uC: gl.getUniformLocation(this.lprog, 'uC') }
       this.lloc.aA = gl.getAttribLocation(this.lprog, 'aA')
       this.lloc.uChuva = gl.getUniformLocation(this.lprog, 'uChuva')
@@ -3799,13 +3807,33 @@ void main() {
         feitos.set(a, b)
         return b
       }
-      return { g, p: buf(g.p), n: buf(g.n), s: buf(g.sm), u: buf(g.uv), f: g.fn ? buf(g.fn) : null, l: g.uv2 ? buf(g.uv2) : null, count: g.count }
+      return { g, p: buf(g.p), n: buf(g.n), s: buf(g.sm), u: buf(g.uv), f: g.fn ? buf(g.fn) : null, l: g.uv2 ? buf(g.uv2) : null, c: g.cor ? buf(g.cor) : null, count: g.count }
     }
     geo (key, make) {
       if (this.geos[key]) return this.geos[key]
       const r = this.upload(make())
       this.geos[key] = r
       return r
+    }
+    corVertice (loc, b) {
+      if (!(loc >= 0)) return
+      const gl = this.gl
+      if (b) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, b)
+        gl.enableVertexAttribArray(loc)
+        gl.vertexAttribPointer(loc, 4, gl.UNSIGNED_BYTE, true, 0, 0)
+      } else {
+        gl.disableVertexAttribArray(loc)
+        gl.vertexAttrib4f(loc, 1, 1, 1, 1)
+      }
+    }
+    malhaSombra (m, assets) {
+      const id = m.shape === 'model' && m.modelSombra
+      if (!id || !assets || !assets.model || !assets.model[id]) return m
+      const c = this.proxSombra || (this.proxSombra = new Map())
+      let p = c.get(id)
+      if (!p) c.set(id, p = { shape: 'model', model: id })
+      return p
     }
     geoFor (m, assets, e) {
       const G = this.geoBase(m, assets, e)
@@ -4007,7 +4035,7 @@ void main() {
       }
       const g = this.geos['m:' + key]
       if (g) {
-        for (const b of [g.p, g.n, g.s, g.u, g.f, g.l]) if (b) this.gl.deleteBuffer(b)
+        for (const b of [g.p, g.n, g.s, g.u, g.f, g.l, g.c]) if (b) this.gl.deleteBuffer(b)
         delete this.geos['m:' + key]
       }
       if (this.alfaC) delete this.alfaC[key]
@@ -4533,7 +4561,7 @@ void main() {
       if (this.passProfundidade) return this.passProfundidade
       const gl = this.gl
       const prog = this.program(SVS, SFS)
-      const S = { prog, aP: gl.getAttribLocation(prog, 'aP'), aU: gl.getAttribLocation(prog, 'aU'), uM: gl.getUniformLocation(prog, 'uM'), uVP: gl.getUniformLocation(prog, 'uVP'), uLP: gl.getUniformLocation(prog, 'uLP'), uTex: gl.getUniformLocation(prog, 'uTex'), uUseTex: gl.getUniformLocation(prog, 'uUseTex'), uTile: gl.getUniformLocation(prog, 'uTile') }
+      const S = { prog, aP: gl.getAttribLocation(prog, 'aP'), aU: gl.getAttribLocation(prog, 'aU'), uM: gl.getUniformLocation(prog, 'uM'), uVP: gl.getUniformLocation(prog, 'uVP'), uInst: gl.getUniformLocation(prog, 'uInst'), copias: ['aI0', 'aI1', 'aI2', 'aI3'].map(a => gl.getAttribLocation(prog, a)), uLP: gl.getUniformLocation(prog, 'uLP'), uTex: gl.getUniformLocation(prog, 'uTex'), uUseTex: gl.getUniformLocation(prog, 'uUseTex'), uTile: gl.getUniformLocation(prog, 'uTile') }
       const target = (size, cube) => {
         const tex = gl.createTexture()
         const kind = cube ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D
@@ -4602,7 +4630,41 @@ void main() {
       S.sun0 = S.target(big, false)
     }
     castSig (list) {
-      return list.map(([e, m]) => [e.id, e.x, e.y, e.z, e.rx, e.ry, e.rz, e.sx, e.sy, e.sz, m.shape, m.geo ? m.geo.ver : '', m.ter ? m.ter.ver : '', m.model || '', this.skins && this.skins.get(e) ? this.skins.get(e).stamp : ''].join(',')).join(';')
+      const f = this.sigF || (this.sigF = new Float64Array(1))
+      const u = this.sigU || (this.sigU = new Uint32Array(f.buffer))
+      const nomes = this.sigNomes || (this.sigNomes = new Map())
+      let a = 2166136261
+      let b = 5381
+      const num = v => {
+        f[0] = v || 0
+        a = Math.imul(Math.imul(a ^ u[0], 16777619) ^ u[1], 16777619)
+        b = (Math.imul(b, 33) + u[0] | 0) ^ u[1]
+      }
+      const txt = t => {
+        let i = nomes.get(t)
+        if (i === undefined) nomes.set(t, i = nomes.size + 1)
+        num(i)
+      }
+      for (const [e, m] of list) {
+        txt(e.id)
+        num(e.x)
+        num(e.y)
+        num(e.z)
+        num(e.rx)
+        num(e.ry)
+        num(e.rz)
+        num(e.sx)
+        num(e.sy)
+        num(e.sz)
+        txt(m.shape)
+        num(m.geo ? m.geo.ver + 1 : 0)
+        num(m.ter ? m.ter.ver + 1 : 0)
+        if (m.copias) num(m.copias.v + 1)
+        txt(m.modelSombra || m.model || '')
+        const sk = this.skins ? this.skins.get(e) : null
+        if (sk) num(Number(sk.stamp) + 1)
+      }
+      return list.length + ':' + a + ':' + b
     }
     alfa (id, im) {
       if (!this.alfaC) this.alfaC = {}
@@ -4649,7 +4711,7 @@ void main() {
       }
       let anterior = null
       for (const [e, m] of this.recorta(list, null, { assets }, VP)) {
-        const G = this.geoFor(m, assets, e)
+        const G = this.geoFor(this.malhaSombra(m, assets), assets, e)
         if (G !== anterior) {
           gl.bindBuffer(gl.ARRAY_BUFFER, G.p)
           gl.vertexAttribPointer(S.aP, 3, gl.FLOAT, false, 0, 0)
@@ -4658,6 +4720,11 @@ void main() {
             gl.vertexAttribPointer(S.aU, 2, gl.FLOAT, false, 0, 0)
           }
           anterior = G
+        }
+        if (m.copias) {
+          this.copiasSombra(S, G, m.copias)
+          anterior = null
+          continue
         }
         gl.uniformMatrix4fv(S.uM, false, this.model(e, m))
         const meta = m.shape === 'model' && assets && assets.meta ? assets.meta[m.model] : null
@@ -4676,6 +4743,25 @@ void main() {
       usa(null, 1)
       gl.disableVertexAttribArray(S.aP)
       if (comU) gl.disableVertexAttribArray(S.aU)
+    }
+    copiasSombra (S, G, c) {
+      const gl = this.gl
+      if (!this.inst || !(c.n > 0) || !S.copias || S.copias.some(l => l < 0)) return
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.inst.buf)
+      gl.bufferData(gl.ARRAY_BUFFER, c.dados.length > c.n * 20 ? c.dados.subarray(0, c.n * 20) : c.dados, gl.STREAM_DRAW)
+      S.copias.forEach((l, j) => {
+        gl.enableVertexAttribArray(l)
+        gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 80, j * 16)
+        this.inst.div(l, 1)
+      })
+      gl.uniform1f(S.uInst, 1)
+      gl.uniform1f(S.uUseTex, 0)
+      this.desenhaArrays(gl.TRIANGLES, 0, G.count, c.n)
+      gl.uniform1f(S.uInst, 0)
+      for (const l of S.copias) {
+        this.inst.div(l, 0)
+        gl.disableVertexAttribArray(l)
+      }
     }
     shadows (o, lights, C) {
       const gl = this.gl
@@ -5098,7 +5184,7 @@ void main() {
         if (x[1].texAlfa === 'somar') gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
         else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
         if (this.lagosVisiveis?.has(x[0])) this.desenhaLago(x[0], x[1], o, C, now)
-        else this.drawMesh(x[0], x[1], o, false)
+        else this.drawMesh(x[0], x[1], o, false, x[1].copias)
       }
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       gl.depthMask(true)
@@ -5854,11 +5940,15 @@ void main() {
     desenhaOpacos (opaque, o) {
       this.instLotes = 0
       if (!this.inst || opaque.length < 6) {
-        for (const x of opaque) this.drawMesh(x[0], x[1], o, false)
+        for (const x of opaque) this.drawMesh(x[0], x[1], o, false, x[1].copias)
         return
       }
       const grupos = new Map()
       for (const x of opaque) {
+        if (x[1].copias) {
+          this.drawMesh(x[0], x[1], o, false, x[1].copias)
+          continue
+        }
         const k = this.chaveInst(x[0], x[1], o)
         if (k === null) {
           this.drawMesh(x[0], x[1], o, false)
@@ -6074,6 +6164,11 @@ void main() {
           vis.push(item)
           continue
         }
+        const v = m.copias
+        if (v) {
+          if (v.n > 0 && (!(v.raio > 0) || pl.every(p => p[0] * v.x + p[1] * v.y + p[2] * v.z + p[3] >= -v.raio))) vis.push(item)
+          continue
+        }
         const simples = !m.arred && m.shape !== 'model' && m.shape !== 'editavel' && m.shape !== 'terreno'
         let b = simples ? formas[m.shape] : null
         if (!b) {
@@ -6156,6 +6251,7 @@ void main() {
       })
     }
     drawMesh (e, m, o, selected, inst) {
+      if (inst && (!(inst.n > 0) || !this.inst)) return
       const gl = this.gl
       const L = this.loc
       const G = this.geoVisivel(m, o, e, selected)
@@ -6172,6 +6268,7 @@ void main() {
       bind(L.aS, G.s, 3)
       bind(L.aU, G.u, 2)
       bind(L.aF, G.f || G.n, 3)
+      this.corVertice(L.aVC, G.c)
       const meta = m.shape === 'model' && o.assets && o.assets.meta ? o.assets.meta[m.model] : null
       const lmImg = G.l && meta && meta.lm && m.luzPronta !== false && o.assets.img[meta.lm] ? o.assets.img[meta.lm].frames[0] : null
       if (lmImg) {
@@ -6201,12 +6298,12 @@ void main() {
       gl.uniformMatrix4fv(L.uM, false, this.model(e, m))
       const col = hex(m.color)
       const bf = m.brilhoFator === undefined ? 1 : m.brilhoFator
-      if (inst) gl.uniform3f(L.uCol, 1, 1, 1)
+      if (inst && inst !== m.copias) gl.uniform3f(L.uCol, 1, 1, 1)
       else gl.uniform3f(L.uCol, col[0] * bf, col[1] * bf, col[2] * bf)
       if (inst) {
         const I = this.inst
         gl.bindBuffer(gl.ARRAY_BUFFER, I.buf)
-        gl.bufferData(gl.ARRAY_BUFFER, inst.dados, gl.STREAM_DRAW)
+        gl.bufferData(gl.ARRAY_BUFFER, inst.dados.length > inst.n * 20 ? inst.dados.subarray(0, inst.n * 20) : inst.dados, gl.STREAM_DRAW)
         I.locs.forEach((loc, j) => {
           gl.enableVertexAttribArray(loc)
           gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 80, j * 16)
@@ -6264,6 +6361,7 @@ void main() {
       if (L.uBal) gl.uniform4f(L.uBal, Number(m.balanco) || (e.c.shader?.on !== false ? SHADER_PRESETS[e.c.shader?.preset]?.[4] : 0) || 0, this.tAgua || 0, -0.5, m.ventoTerreno ? -1 : 1)
       if (L.uPeixe) gl.uniform2f(L.uPeixe, m.ondulaPeixe ? 0.55 : 0, this.tAgua || 0)
       gl.uniform1f(L.uSemLuz, m.semLuz ? 1 : 0)
+      if (L.uNFx) gl.uniform1f(L.uNFx, m.normalFixa ? 1 : 0)
       gl.uniform1f(L.uAlpha, m.alpha === undefined ? 1 : m.alpha)
       if (L.uPlano) gl.uniform1f(L.uPlano, m.plano ? 1 : 0)
       if (L.uTexA) gl.uniform1f(L.uTexA, m.texAlfa === 'luz' ? 2 : m.texAlfa === 'suave' || m.texAlfa === 'somar' ? 1 : 0)
@@ -6328,6 +6426,7 @@ void main() {
       }
       gl.disable(gl.CULL_FACE)
       for (const a of ['aP', 'aN', 'aS', 'aU', 'aF', 'aL']) if (L[a] >= 0) gl.disableVertexAttribArray(L[a])
+      if (G.c) this.corVertice(L.aVC, null)
       if (inst) {
         for (const loc of this.inst.locs) {
           this.inst.div(loc, 0)

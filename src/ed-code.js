@@ -86,6 +86,8 @@ const API = [
     ["rune.malha('ponte', { p, n, uv })", "Cria ou troca uma malha feita por código (triângulos em p). Devolve o id pra usar em mesh.model com shape: 'model'. rune.malha('ponte', null) apaga."],
     ["rune.textura('mapa', canvas)", 'Usa um canvas como textura parada. Devolve o id pra usar em mesh.tex. Chame de novo quando o desenho mudar.'],
     ["rune.matriz(obj, m)", 'Põe o objeto direto numa matriz 4×4 do mundo (16 números). Rápido pra muita peça mexendo. rune.matriz(obj, null) volta ao normal.'],
+    ["rune.copias(obj, n, dados)", 'Desenha n cópias da malha do objeto de uma vez. dados é um Float32Array com 20 números por cópia: matriz (16), cor (3) e um livre. Bom pra multidão e floresta.'],
+    ["rune.escala3D(0.7)", 'Desenha o 3D em resolução menor (0.3 a 1) pra ganhar FPS. O HUD continua nítido. Sem número, devolve o valor atual.'],
     ["rune.projetar(x, y, z)", 'Onde um ponto do mundo aparece na tela, ou null se estiver atrás da câmera.'],
     ["rune.raioDaTela(x, y)", 'O raio que sai da câmera por um ponto da tela: { o, d }.'],
     ['rune.soltar(arma)', 'Solta o objeto do pai; ele fica onde está.'],

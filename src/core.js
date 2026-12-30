@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.33.0'
+  const VERSION = '1.34.0'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -2251,7 +2251,9 @@ const Rune = (() => {
     const ambN = [0.035 + luzN * 0.07, 0.045 + luzN * 0.08, 0.08 + luzN * 0.13]
     const diaA = Math.max(0, Math.min(1, (S.sinS + 0.12) / 0.3))
     let amb = ambN.map((x, i) => x + (ambD[i] - x) * diaA).map(x => x * (1 - 0.35 * M.escuro))
-    amb = amb.map((x, i) => x + [0.55, 0.6, 0.75][i] * fl * 0.9)
+    const ak = c.ambiente === undefined || c.ambiente === '' ? 1 : Math.max(0, Number(c.ambiente) || 0)
+    const at = c.ambienteCor && c.ambienteCor !== '#ffffff' ? hexRgb(c.ambienteCor) : [1, 1, 1]
+    amb = amb.map((x, i) => x * ak * at[i] + [0.55, 0.6, 0.75][i] * fl * 0.9)
     const neb = (c.neblina === undefined ? 1 : Number(c.neblina)) * M.neblina
     const hz = hor.map(x => x + fl * 0.35)
     const vis = S.sinS > -0.03 ? Math.max(0, 1 - cob * 0.92) : Math.max(0, 1 - cob * 0.85)
@@ -4111,7 +4113,7 @@ function aoClicar (e) {
     agua: { label: "Embaixo d'água", only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['corRasa', 'color', '#3cc4d0', 'Cor da água rasa (olhando pra cima)'], ['corFunda', 'color', '#052a4c', 'Cor da água funda (olhando pra baixo)'], ['visibilidade', 'num', 32, 'Até onde dá pra ver (metros)'], ['escurece', 'range', 0.03, 'Escurece com a profundidade', [0, 0.4, 0.005]], ['causticas', 'range', 1, 'Luz dançando no fundo (cáusticas)', [0, 3, 0.05]], ['causticaTam', 'num', 2.2, 'Tamanho do desenho das cáusticas (metros)'], ['raios', 'range', 1, 'Raios de sol na água', [0, 4, 0.05]], ['ondas', 'range', 1, 'Ondas da superfície', [0, 3, 0.05]], ['velocidade', 'range', 1, 'Velocidade da água', [0, 3, 0.05]], ['luz', 'color', '#fff2d6', 'Cor da luz do sol na água'], ['luzForca', 'range', 1, 'Força da luz do sol na água', [0, 3, 0.05]]] },
     navegar: { label: 'Navegação', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['modo', 'select', 'seguir', 'O que fazer', [['seguir', 'Perseguir o alvo'], ['fugir', 'Fugir do alvo'], ['ir', 'Ir até o alvo e parar'], ['vagar', 'Andar à toa por perto'], ['parado', 'Parado']]], ['alvo', 'entity', '', 'Alvo'], ['velocidade', 'num', 3, 'Velocidade'], ['correndo', 'num', 4.5, 'Velocidade quando vê o alvo'], ['alcance', 'num', 0, 'Só persegue de perto (distância; 0 = sempre)'], ['precisaVer', 'bool', false, 'Precisa enxergar o alvo (parede esconde)'], ['perdeu', 'select', 'vagar', 'Quando perde o alvo', [['vagar', 'Anda à toa'], ['parar', 'Para'], ['voltar', 'Volta pro lugar do começo']]], ['vagarRaio', 'num', 10, 'Raio pra andar à toa'], ['parar', 'num', 1.2, 'Para a esta distância do alvo'], ['raio', 'num', 0.4, 'Largura do corpo (raio)'], ['girar', 'bool', true, 'Virar pra onde anda'], ['recalcular', 'num', 0.4, 'Refaz o caminho a cada (segundos)'], ['aoAlcancar', 'str', '', 'Evento ao alcançar o alvo'], ['aoChegar', 'str', '', 'Evento ao chegar (modo Ir)'], ['aoVer', 'str', '', 'Evento ao ver o alvo'], ['aoPerder', 'str', '', 'Evento ao perder o alvo de vista']] },
     sprite3d: { label: 'Sprite 3D', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['img', 'image', '', 'Imagem (os quadros de uma direção, depois da outra)'], ['altura', 'num', 2, 'Altura (unidades)'], ['direcoes', 'select', '1', 'Direções', [['1', 'Uma (igual de todo lado)'], ['4', '4 (frente, direita, costas, esquerda)'], ['8', '8 (de 45 em 45 graus)']]], ['fps', 'num', 8, 'Quadros por segundo'], ['play', 'bool', true, 'Animar'], ['quadro', 'int', 0, 'Quadro (quando não anima)'], ['encarar', 'select', 'girar', 'Encarar a câmera', [['girar', 'Girando em pé (personagem)'], ['tudo', 'Inclinando junto (partícula, item)'], ['nao', 'Não (placa fixa)']]], ['pivo', 'select', 'pes', 'Apoio', [['pes', 'Pés no chão'], ['centro', 'Centro']]], ['luz', 'select', 'cena', 'Luz', [['cena', 'Recebe a luz da cena'], ['sem', 'Sem luz (sempre claro)']]], ['sombra', 'bool', true, 'Faz sombra'], ['nitido', 'bool', true, 'Pixel nítido (pixel art)'], ['alfa', 'select', 'recorte', 'Transparência', [['recorte', 'Recortar (pixel art)'], ['suave', 'Suave (bordas macias)']]], ['espelhar', 'bool', false, 'Espelhar'], ['cor', 'color', '#ffffff', 'Cor (tinta)'], ['brilho', 'range', 0, 'Brilho próprio', [0, 1, 0.05]]] },
-    clima: { label: 'Clima e hora do dia', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['hora', 'range', 10, 'Hora do dia', [0, 24, 0.25]], ['duracao', 'num', 10, 'Um dia dura (minutos reais; 0 = hora parada)'], ['nascente', 'range', 90, 'Lado onde o sol nasce (graus)', [0, 360, 5]], ['altura', 'range', 62, 'Altura máxima do sol (graus)', [10, 90, 1]], ['tempo', 'select', 'limpo', 'Tempo agora', [['limpo', 'Limpo'], ['nuvens', 'Algumas nuvens'], ['nublado', 'Nublado'], ['chuva', 'Chuva'], ['tempestade', 'Tempestade (raios e trovões)'], ['neblina', 'Neblina']]], ['muda', 'bool', false, 'O tempo muda sozinho'], ['mudaCada', 'num', 3, 'Muda a cada (minutos, em média)'], ['permitidos', 'str', 'limpo, nuvens, nublado, chuva, tempestade, neblina', 'Tempos que podem aparecer'], ['transicao', 'num', 25, 'Transição de um tempo pro outro (segundos)'], ['vento', 'range', 0.3, 'Vento', [0, 1, 0.05]], ['ventoDir', 'range', 60, 'Direção do vento (graus)', [0, 360, 5]], ['rajadas', 'range', 0.4, 'Rajadas', [0, 1, 0.05]], ['nuvens', 'range', 1, 'Quantidade de nuvens', [0, 2, 0.05]], ['neblina', 'range', 1, 'Neblina', [0, 3, 0.05]], ['estrelas', 'bool', true, 'Estrelas e lua à noite'], ['luzNoite', 'range', 0.22, 'Luz da lua', [0, 1, 0.02]], ['chuva', 'bool', true, 'Chove quando o tempo pede (gotas, chão molhado e relâmpagos)'], ['raios', 'num', 7, 'Relâmpago a cada (segundos, na tempestade)'], ['trovao', 'audio', '', 'Som do trovão'], ['acende', 'range', 18.5, 'Luzes da cidade acendem às', [0, 24, 0.25]], ['apaga', 'range', 6, 'Luzes da cidade apagam às', [0, 24, 0.25]], ['aoAnoitecer', 'str', '', 'Evento ao anoitecer'], ['aoAmanhecer', 'str', '', 'Evento ao amanhecer']] },
+    clima: { label: 'Clima e hora do dia', only: '3d', fields: [['on', 'bool', true, 'Ligado'], ['hora', 'range', 10, 'Hora do dia', [0, 24, 0.25]], ['duracao', 'num', 10, 'Um dia dura (minutos reais; 0 = hora parada)'], ['nascente', 'range', 90, 'Lado onde o sol nasce (graus)', [0, 360, 5]], ['altura', 'range', 62, 'Altura máxima do sol (graus)', [10, 90, 1]], ['tempo', 'select', 'limpo', 'Tempo agora', [['limpo', 'Limpo'], ['nuvens', 'Algumas nuvens'], ['nublado', 'Nublado'], ['chuva', 'Chuva'], ['tempestade', 'Tempestade (raios e trovões)'], ['neblina', 'Neblina']]], ['muda', 'bool', false, 'O tempo muda sozinho'], ['mudaCada', 'num', 3, 'Muda a cada (minutos, em média)'], ['permitidos', 'str', 'limpo, nuvens, nublado, chuva, tempestade, neblina', 'Tempos que podem aparecer'], ['transicao', 'num', 25, 'Transição de um tempo pro outro (segundos)'], ['vento', 'range', 0.3, 'Vento', [0, 1, 0.05]], ['ventoDir', 'range', 60, 'Direção do vento (graus)', [0, 360, 5]], ['rajadas', 'range', 0.4, 'Rajadas', [0, 1, 0.05]], ['nuvens', 'range', 1, 'Quantidade de nuvens', [0, 2, 0.05]], ['neblina', 'range', 1, 'Neblina', [0, 3, 0.05]], ['estrelas', 'bool', true, 'Estrelas e lua à noite'], ['luzNoite', 'range', 0.22, 'Luz da lua', [0, 1, 0.02]], ['ambiente', 'range', 1, 'Força da luz ambiente', [0, 3, 0.05]], ['ambienteCor', 'color', '#ffffff', 'Tom da luz ambiente'], ['chuva', 'bool', true, 'Chove quando o tempo pede (gotas, chão molhado e relâmpagos)'], ['raios', 'num', 7, 'Relâmpago a cada (segundos, na tempestade)'], ['trovao', 'audio', '', 'Som do trovão'], ['acende', 'range', 18.5, 'Luzes da cidade acendem às', [0, 24, 0.25]], ['apaga', 'range', 6, 'Luzes da cidade apagam às', [0, 24, 0.25]], ['aoAnoitecer', 'str', '', 'Evento ao anoitecer'], ['aoAmanhecer', 'str', '', 'Evento ao amanhecer']] },
     gerador: { label: 'Gerador', only: '3d', fields: [['tipo', 'select', 'cidade', 'O que gerar', [['cidade', 'Cidade (ruas, prédios, postes, árvores, carros)'], ['floresta', 'Floresta'], ['rochas', 'Pedras e rochas']]], ['semente', 'num', 1, 'Semente (mesmo número, mesmo resultado)'], ['quarteiroes', 'range', 5, 'Quarteirões por lado', [1, 12, 1]], ['quadra', 'num', 28, 'Tamanho do quarteirão'], ['rua', 'num', 10, 'Largura da rua'], ['alturaMin', 'num', 8, 'Altura mínima dos prédios'], ['alturaMax', 'num', 70, 'Altura máxima dos prédios'], ['centro', 'range', 0.7, 'Prédios mais altos no centro', [0, 1, 0.05]], ['densidade', 'range', 0.85, 'Lotes com prédio', [0.2, 1, 0.05]], ['parques', 'range', 0.12, 'Praças', [0, 0.5, 0.02]], ['estilo', 'select', 'mista', 'Estilo dos prédios', [['mista', 'Misturado'], ['moderna', 'Moderno (concreto e janelas)'], ['vidro', 'Escritórios de vidro'], ['tijolo', 'Antigo (tijolo)']]], ['janelasAcesas', 'range', 0.4, 'Janelas acesas à noite', [0, 1, 0.05]], ['postes', 'bool', true, 'Postes de luz'], ['arvores', 'bool', true, 'Árvores'], ['carros', 'bool', true, 'Carros estacionados'], ['solidos', 'bool', true, 'Sólidos (colisão)'], ['quantidade', 'num', 90, 'Quantidade'], ['raio', 'num', 40, 'Raio da área'], ['especie', 'select', 'mista', 'Árvores', [['mista', 'Misturadas'], ['pinheiro', 'Pinheiros'], ['folhosa', 'Copa redonda'], ['seca', 'Outono']]], ['tamMin', 'num', 0.8, 'Tamanho mínimo'], ['tamMax', 'num', 1.7, 'Tamanho máximo'], ['espaco', 'num', 3, 'Espaço mínimo entre um e outro'], ['pedras', 'bool', true, 'Pedras no meio da floresta'], ['achatar', 'range', 0.65, 'Achatar as pedras', [0.2, 1.2, 0.05]], ['cor', 'color', '#7d7870', 'Cor das pedras'], ['balanco', 'range', 0.14, 'Árvores balançam no vento', [0, 0.6, 0.02]]] },
     cardume: { label: 'Cardume', only: '3d', fields: [['on', 'bool', true, 'Nadando'], ['quantidade', 'num', 30, 'Quantos'], ['raio', 'num', 6, 'Raio onde eles nadam'], ['velocidade', 'num', 1.4, 'Velocidade'], ['tamanho', 'num', 0.35, 'Tamanho'], ['cor1', 'color', '#ffb347', 'Cor 1'], ['cor2', 'color', '#7fd4ff', 'Cor 2'], ['brilho', 'range', 0.12, 'Brilho próprio', [0, 1, 0.02]], ['modelo', 'model', '', 'Modelo (vazio = peixe pronto)'], ['profundidade', 'num', 3, 'Profundidade máxima'], ['fugir', 'bool', true, 'Fugir do jogador'], ['distanciaFuga', 'num', 3, 'Distância para fugir'], ['seguirComida', 'bool', false, 'Seguir comida'], ['ondular', 'bool', true, 'Ondular o corpo']] },
     filtroTela: { label: 'Filtro de tela', fields: [['on', 'bool', true, 'Ligado'], ['estilo', 'select', 'vhs', 'Estilo', [['vhs', 'Fita VHS'], ['crt', 'TV de tubo (CRT)'], ['camera', 'Câmera de segurança'], ['velho', 'Filme velho'], ['ps1', 'PS1 (pixels, 15 bits, vértice tremendo)'], ['8bit', '8 bits (poucas cores, pontilhado)'], ['gameboy', 'Game Boy (4 verdes)'], ['pixel', 'Pixelado'], ['personalizado', 'Personalizado']]], ['forca', 'range', 1, 'Força', [0, 1, 0.05]], ['curva', 'range', 0, 'Curvatura da tela', [0, 1.5, 0.05]], ['croma', 'range', 2.6, 'Cores separadas (px)', [0, 10, 0.1]], ['linhas', 'range', 0.22, 'Linhas', [0, 1, 0.01]], ['qtdLinhas', 'num', 0, 'Quantas linhas (0 = automático)'], ['mascara', 'range', 0, 'Grade de fósforo (RGB)', [0, 1, 0.05]], ['ruido', 'range', 0.12, 'Ruído', [0, 1, 0.01]], ['tremer', 'range', 0.6, 'Tremida e faixa de tracking', [0, 3, 0.05]], ['faixa', 'range', 0.6, 'Faixa clara rolando', [0, 2, 0.05]], ['borrao', 'range', 0.65, 'Cor borrada (VHS)', [0, 1, 0.05]], ['sat', 'range', 0.72, 'Cor (0 = preto e branco)', [0, 2, 0.05]], ['tom', 'color', '#fff3e6', 'Tom'], ['contraste', 'range', 1.06, 'Contraste', [0.5, 2, 0.01]], ['brilho', 'range', 1.06, 'Brilho da imagem', [0.3, 2.5, 0.01]], ['vinheta', 'range', 0.35, 'Cantos escuros', [0, 1, 0.05]], ['pisca', 'range', 0.2, 'Piscar', [0, 2, 0.05]], ['pixels', 'num', 0, 'Pixels (altura da imagem em pixels; 0 = normal)'], ['cores', 'num', 0, 'Tons por cor (0 = todos; 32 = PS1; 4 = 8 bits)'], ['paleta', 'select', 'livre', 'Paleta', [['livre', 'Livre'], ['gameboy', 'Game Boy (4 verdes)'], ['cinza', 'Tons de cinza'], ['ambar', 'Monitor âmbar']]], ['pontilhado', 'range', 0, 'Pontilhado (dithering)', [0, 1, 0.05]], ['vertice', 'range', 0, 'Vértices tremendo (PS1, 3D)', [0, 1, 0.05]], ['afim', 'range', 0, 'Textura deformando (PS1, 3D)', [0, 1, 0.05]]] },
@@ -6428,6 +6430,8 @@ function aoClicar (e) {
       matriz: (e, m) => G.matriz(e, m),
       projetar: (x, y, z) => G.projetar(x, y, z),
       raioDaTela: (x, y) => G.raioDaTela(x, y),
+      escala3D: v => G.escala3D(v),
+      copias: (obj, n, dados, op) => G.copias(obj, n, dados, op),
       pararMusica: f => G.stopMusic(f),
       volumeMusica: v => {
         G.musicVol = clamp(Number(v) || 0, 0, 1)
@@ -6557,7 +6561,7 @@ function aoClicar (e) {
               }
             }
           }
-          for (const k of ['vento', 'ventoDir', 'rajadas', 'duracao', 'muda', 'mudaCada', 'transicao', 'nuvens', 'neblina', 'luzNoite', 'raios', 'chuva', 'estrelas']) if (op[k] !== undefined) c[k] = op[k]
+          for (const k of ['vento', 'ventoDir', 'rajadas', 'duracao', 'muda', 'mudaCada', 'transicao', 'nuvens', 'neblina', 'luzNoite', 'ambiente', 'ambienteCor', 'raios', 'chuva', 'estrelas']) if (op[k] !== undefined) c[k] = op[k]
           if (op.parar !== undefined) st.parado = !!op.parar
           if (op.fixo !== undefined) st.fixo = !!op.fixo
         }
@@ -7059,6 +7063,7 @@ function aoClicar (e) {
       const dpr = this.P.pixel ? 1 : Math.min(2, window.devicePixelRatio || 1)
       const iw = this.P.pixel ? this.W : Math.round(cw * dpr)
       const ih = this.P.pixel ? this.H : Math.round(ch * dpr)
+      const e3 = this.P.pixel ? 1 : this.escala3 || 1
       for (const c of [this.c3, this.c2, this.c4]) {
         if (!c) continue
         c.style.position = 'absolute'
@@ -7067,10 +7072,13 @@ function aoClicar (e) {
         c.style.width = cw + 'px'
         c.style.height = ch + 'px'
         c.style.imageRendering = this.P.pixel ? 'pixelated' : 'auto'
-        if (c.width !== iw) c.width = iw
-        if (c.height !== ih) c.height = ih
+        const kw = c === this.c3 ? Math.max(1, Math.round(iw * e3)) : iw
+        const kh = c === this.c3 ? Math.max(1, Math.round(ih * e3)) : ih
+        if (c.width !== kw) c.width = kw
+        if (c.height !== kh) c.height = kh
       }
       this.k = iw / this.W
+      this.k3 = this.k * e3
       this.cssK = cw / this.W
       if (this.uiHost) {
         Object.assign(this.uiHost.style, { left: left + 'px', top: top + 'px', width: cw + 'px', height: ch + 'px' })
@@ -7085,7 +7093,7 @@ function aoClicar (e) {
       this.mouse.sx = sx
       this.mouse.sy = sy
       if (this.is3D) {
-        const p = this.r3 && this.r3.groundPoint(sx * this.k, sy * this.k, 0)
+        const p = this.r3 && this.r3.groundPoint(sx * this.k3, sy * this.k3, 0)
         this.mouse.x = p ? p[0] : 0
         this.mouse.y = p ? p[2] : 0
       } else {
@@ -7138,7 +7146,7 @@ function aoClicar (e) {
       if (!this.is3D || !this.r3) return
       const nivel = this.ents.find(e => e._alive && e.active !== false && e._L === this.layers[0] && e.c.agua && e.c.agua.on !== false)?.y
       if (!Number.isFinite(nivel)) return
-      const ponto = this.r3.groundPoint(p[0] * this.k, p[1] * this.k, nivel)
+      const ponto = this.r3.groundPoint(p[0] * this.k3, p[1] * this.k3, nivel)
       if (!ponto) return
       for (const e of this.ents) {
         const c = e.c.cardume
@@ -7775,7 +7783,7 @@ function aoClicar (e) {
         if (ui) return ui
         if (L.is3D) {
           const r3 = L.idx ? L.r3 : this.r3
-          const h3 = r3 ? r3.pick(this.ents.filter(e => e._alive && e.layer !== 'ui' && e._L === L), this.assets, sx * this.k, sy * this.k, false) : null
+          const h3 = r3 ? r3.pick(this.ents.filter(e => e._alive && e.layer !== 'ui' && e._L === L), this.assets, sx * this.k3, sy * this.k3, false) : null
           if (h3) return h3
         } else {
           const w = test(this.sorted(false, L), (sx - this.W / 2) / L.cam.zoom + L.cam.x, (sy - this.H / 2) / L.cam.zoom + L.cam.y)
@@ -8130,6 +8138,20 @@ function aoClicar (e) {
         }
       }
       const uv = d.uv && d.uv.length === count * 2 ? f32(d.uv) : new Float32Array(count * 2)
+      let cor = null
+      if (d.cor && d.cor.length === count * 3) {
+        const byte = d.cor instanceof Uint8Array || d.cor instanceof Uint8ClampedArray
+        cor = new Uint8Array(count * 4)
+        let v = 0
+        while (v < count) {
+          for (const c of [0, 1, 2]) {
+            const q = d.cor[v * 3 + c]
+            cor[v * 4 + c] = byte ? q : Math.max(0, Math.min(255, Math.round(q * 255)))
+          }
+          cor[v * 4 + 3] = 255
+          v++
+        }
+      }
       const min = [Infinity, Infinity, Infinity]
       const max = [-Infinity, -Infinity, -Infinity]
       let i = 0
@@ -8144,7 +8166,7 @@ function aoClicar (e) {
         max.fill(0)
       }
       this.assets.meta[id] = { id, type: 'model', name: String(nome) }
-      this.assets.model[id] = { p, n, sm: n, fn: n, uv, count, min, max }
+      this.assets.model[id] = { p, n, sm: n, fn: n, uv, cor, count, min, max }
       return id
     }
     textura (nome, cv, op) {
@@ -8184,10 +8206,34 @@ function aoClicar (e) {
     }
     projetar (x, y, z) {
       const q = this.r3 && this.r3.project(x, y, z)
-      return q ? { x: q[0] / this.k, y: q[1] / this.k } : null
+      return q ? { x: q[0] / this.k3, y: q[1] / this.k3 } : null
+    }
+    copias (obj, n, dados, op) {
+      const e = this.find(obj)
+      if (!e?.c.mesh) return null
+      if (!dados) {
+        delete e.c.mesh.copias
+        return null
+      }
+      const k = e.c.mesh.copias || (e.c.mesh.copias = { v: 0, x: 0, y: 0, z: 0, raio: 0 })
+      k.dados = dados instanceof Float32Array ? dados : new Float32Array(dados)
+      k.n = Math.max(0, Math.min(Math.floor(Number(n) || 0), Math.floor(k.dados.length / 20)))
+      k.v++
+      if (op) for (const c of ['x', 'y', 'z', 'raio']) if (Number.isFinite(Number(op[c]))) k[c] = Number(op[c])
+      return k
+    }
+    escala3D (v) {
+      if (v !== undefined) {
+        const e = Math.max(0.3, Math.min(1, Number(v) || 1))
+        if (e !== (this.escala3 || 1)) {
+          this.escala3 = e
+          this.fit()
+        }
+      }
+      return this.escala3 || 1
     }
     raioDaTela (x, y) {
-      return (this.r3 && this.r3.ray(x * this.k, y * this.k)) || null
+      return (this.r3 && this.r3.ray(x * this.k3, y * this.k3)) || null
     }
     local (alvo, v) {
       const e = this.find(alvo)
