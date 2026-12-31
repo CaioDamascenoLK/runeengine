@@ -1,0 +1,41 @@
+# Passa os executáveis pelo Microsoft Defender antes de publicar.
+name: Antivírus
+
+on:
+  push:
+    branches: [rune/antivirus]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  releases:
+    runs-on: windows-latest
+    steps:
+      - name: Ligar o Defender
+        shell: pwsh
+        run: |
+          Get-Service WinDefend | Format-List Status, StartType
+          try { Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -CloudBlockLevel High -CloudExtendedTimeout 50 -ErrorAction Stop } catch { "preferencia: $_" }
+          try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop } catch { "tempo real: $_" }
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate | Select-Object -Last 3
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ValidateMapsConnection | Select-Object -Last 3
+          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+      - name: Examinar o que já foi publicado
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          foreach ($v in 'v1.34.1','v1.34.0','v1.32.20') {
+            New-Item -ItemType Directory -Force "pub\$v" | Out-Null
+            gh release download $v --repo $env:GITHUB_REPOSITORY --dir "pub\$v" --pattern "*.exe" --clobber
+          }
+          Get-ChildItem pub -Recurse -Filter *.exe | ForEach-Object {
+            "===== $($_.FullName)  $((Get-FileHash $_.FullName).Hash.Substring(0,16))"
+            & $mp -Scan -ScanType 3 -File $_.FullName -DisableRemediation
+            "codigo $LASTEXITCODE"
+          }
+          Get-MpThreatDetection | Format-List ThreatID, Resources, InitialDetectionTime
+          Get-MpThreat | Format-List ThreatName, SeverityID, Resources
