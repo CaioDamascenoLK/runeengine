@@ -155,7 +155,10 @@ func limparAntigo() {
 	if err != nil {
 		return
 	}
-	os.Remove(filepath.Join(filepath.Dir(exe), "RuneEngine.old.exe"))
+	velhos, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), "RuneEngine.old*.exe"))
+	for _, v := range velhos {
+		os.Remove(v)
+	}
 }
 
 func idEditor() string {

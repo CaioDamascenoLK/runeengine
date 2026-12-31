@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const versao = "1.34.0"
+const versao = "1.34.1"
 
 //go:embed pagina.html
 var pagina []byte
@@ -189,7 +189,9 @@ func instalar(o opcoes) (string, error) {
 	exe := filepath.Join(destino, "RuneEngine.exe")
 	if _, err := os.Stat(exe); err == nil {
 		velho := filepath.Join(destino, "RuneEngine.old.exe")
-		os.Remove(velho)
+		if err := os.Remove(velho); err != nil && !os.IsNotExist(err) {
+			velho = filepath.Join(destino, fmt.Sprintf("RuneEngine.old-%d.exe", time.Now().Unix()))
+		}
 		if err := os.Rename(exe, velho); err != nil {
 			return "", fmt.Errorf("feche a Rune Engine antes de instalar (%v)", err)
 		}

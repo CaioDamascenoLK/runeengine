@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.34.0'
+  const VERSION = '1.34.1'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -6431,6 +6431,13 @@ function aoClicar (e) {
       projetar: (x, y, z) => G.projetar(x, y, z),
       raioDaTela: (x, y) => G.raioDaTela(x, y),
       escala3D: v => G.escala3D(v),
+      versao: VERSION,
+      sombraQualidade: q => {
+        const sc = G.scene
+        if (!sc) return null
+        if (q !== undefined && ['baixa', 'media', 'alta', 'ultra'].includes(q)) sc.sombraQualidade = q
+        return sc.sombraQualidade || 'media'
+      },
       copias: (obj, n, dados, op) => G.copias(obj, n, dados, op),
       pararMusica: f => G.stopMusic(f),
       volumeMusica: v => {

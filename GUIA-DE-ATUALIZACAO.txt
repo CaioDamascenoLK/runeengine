@@ -1,3 +1,11 @@
+1.34.1 | SOMBRA LEVE E ORDEM DE DESENHO
+WebGL2: o mapa do Sol virou textura de profundidade com comparação na
+própria placa (9 leituras em alta, 4 em baixa). A sombra de longe é
+refeita a cada 4 quadros no jogo. mesh.ordem (0 por padrão) manda na
+ordem dos opacos; sem ela, vai do mais perto pro mais longe.
+rune.sombraQualidade e rune.versao são novos: antes de usar num jogo que
+também roda em versões velhas, confira se existem.
+
 1.34.0 | CÓPIAS, COR POR VÉRTICE E ESCALA DO 3D
 rune.copias(obj, n, Float32Array, { x, y, z, raio }): 20 números por
 cópia, sendo 16 da matriz do mundo, 3 da cor e 1 livre. Chame de novo

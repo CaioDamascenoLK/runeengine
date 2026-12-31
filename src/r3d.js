@@ -1725,8 +1725,14 @@ uniform float uTexA;
 uniform vec3 uFogC;
 uniform float uFogD;
 uniform vec3 uCam;
+#ifdef SOMBRAHW
+uniform highp sampler2DShadow uSS;
+uniform highp sampler2DShadow uSS0;
+#else
 uniform sampler2D uSS;
 uniform sampler2D uSS0;
+#endif
+uniform float uCob;
 uniform mat4 uSM;
 uniform mat4 uSM0;
 uniform float uSI;
@@ -1788,6 +1794,21 @@ vec3 fres(float c, vec3 f0) {
 float unpackD(vec4 c) {
   return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));
 }
+#ifdef SOMBRAHW
+float sunTap(highp sampler2DShadow sm, vec3 c, float bias, float soft) {
+  float r = uSK.x * (0.25 + soft * 2.15);
+  float z = c.z - bias;
+  if (uSQ < 0.5) {
+    float p = texture(sm, vec3(c.xy + vec2(-r, -r) * 0.7, z)) + texture(sm, vec3(c.xy + vec2(r, -r) * 0.7, z));
+    return (p + texture(sm, vec3(c.xy + vec2(-r, r) * 0.7, z)) + texture(sm, vec3(c.xy + vec2(r, r) * 0.7, z))) * 0.25;
+  }
+  float s = 0.0;
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) s += texture(sm, vec3(c.xy + vec2(float(x), float(y)) * r, z));
+  }
+  return s / 9.0;
+}
+#else
 float sunBil(sampler2D sm, vec2 uv, float z) {
   vec2 t = uv / uSK.x - 0.5;
   vec2 f = fract(t);
@@ -1810,19 +1831,27 @@ float sunTap(sampler2D sm, vec3 c, float bias, float soft) {
   }
   return s / 9.0;
 }
+#endif
 float sunShadow(vec3 w, vec3 G, float nl, float soft) {
   float off = (0.6 + 1.6 * (1.0 - nl)) * (0.6 + soft * 1.15);
+  float perto = 1.0;
+  float k = 1.0;
+  if (uSN > 1.5) {
+    vec4 q0 = uSM0 * vec4(w + G * uSK.z * off, 1.0);
+    vec3 c0 = q0.xyz / q0.w * 0.5 + 0.5;
+    float e0 = max(abs(c0.x * 2.0 - 1.0), abs(c0.y * 2.0 - 1.0));
+    if (e0 < 1.0 && c0.z <= 1.0) {
+      perto = sunTap(uSS0, c0, uSK.z * 1.2 * uSK.y, soft);
+      k = smoothstep(0.8, 1.0, e0);
+      if (k <= 0.0) return perto;
+    }
+  }
   vec4 q = uSM * vec4(w + G * uSK.w * off, 1.0);
   vec3 c = q.xyz / q.w * 0.5 + 0.5;
   float edge = max(abs(c.x * 2.0 - 1.0), abs(c.y * 2.0 - 1.0));
   float far = 1.0;
   if (edge <= 1.0 && c.z <= 1.0) far = mix(sunTap(uSS, c, uSK.w * 1.2 * uSK.y, soft), 1.0, smoothstep(0.85, 1.0, edge));
-  if (uSN < 1.5) return far;
-  vec4 q0 = uSM0 * vec4(w + G * uSK.z * off, 1.0);
-  vec3 c0 = q0.xyz / q0.w * 0.5 + 0.5;
-  float e0 = max(abs(c0.x * 2.0 - 1.0), abs(c0.y * 2.0 - 1.0));
-  if (e0 >= 1.0 || c0.z > 1.0) return far;
-  return mix(sunTap(uSS0, c0, uSK.z * 1.2 * uSK.y, soft), far, smoothstep(0.8, 1.0, e0));
+  return mix(perto, far, k);
 }
 float cubeShadow(samplerCube sm, vec4 lp, float sz, vec3 w, vec3 G, float nl, float soft) {
   float tx = 2.0 * length(w - lp.xyz) / sz;
@@ -1951,7 +1980,14 @@ void main() {
     else if (uTexA > 0.5) {
       a *= t.a;
       if (a < 0.004) discard;
-    } else if (t.a < 0.4) discard;
+    }
+#ifdef DERIV
+    else if (uCob > 0.5) {
+      a = clamp((t.a - 0.4) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0);
+      if (a < 0.02) discard;
+    }
+#endif
+    else if (t.a < 0.4) discard;
     base *= t.rgb;
   }
   if (uTer > 0.5) {
@@ -2005,6 +2041,7 @@ __TERS__
   vec3 spec = vec3(0.0);
   vec3 specW = vec3(0.0);
   for (int i = 0; i < 8; i++) {
+    if (dot(abs(uPC[i]), vec3(1.0)) < 0.0001) continue;
     vec3 L = -uPD[i].xyz;
     float att = 1.0;
     if (uPD[i].w < 1.5) {
@@ -3661,7 +3698,7 @@ void main() {
         if (this.prog) break
         const fs = fsCubos(nc, this.cs, t4)
         try {
-          this.fsMaterial = this.der ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1\n' + fs : fs
+          this.fsMaterial = this.der ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1\n' + (this.v2 ? '#define SOMBRAHW 1\n' : '') + fs : fs
           this.prog = this.program(VS, this.fsMaterial)
           this.nc = nc
           this.ter4 = t4
@@ -3689,7 +3726,7 @@ void main() {
           this.inst.dados = new Float32Array(20 * 256)
         }
       }
-      for (const u of ['uM', 'uV', 'uP', 'uO', 'uNFx', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uPeixe', 'uRetro', 'uAfim']) this.loc[u] = gl.getUniformLocation(this.prog, u)
+      for (const u of ['uM', 'uV', 'uP', 'uO', 'uNFx', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uCob', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uPeixe', 'uRetro', 'uAfim']) this.loc[u] = gl.getUniformLocation(this.prog, u)
       this.lloc = { aP: gl.getAttribLocation(this.lprog, 'aP'), uV: gl.getUniformLocation(this.lprog, 'uV'), uP: gl.getUniformLocation(this.lprog, 'uP'), uC: gl.getUniformLocation(this.lprog, 'uC') }
       this.lloc.aA = gl.getAttribLocation(this.lprog, 'aA')
       this.lloc.uChuva = gl.getUniformLocation(this.lprog, 'uChuva')
@@ -4583,6 +4620,26 @@ void main() {
         return { tex, fb, rb, size, faces }
       }
       S.target = target
+      S.alvoSol = size => {
+        if (!this.v2) return target(size, false)
+        const tex = gl.createTexture()
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL)
+        const fb = gl.createFramebuffer()
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0)
+        gl.drawBuffers([gl.NONE])
+        gl.readBuffer(gl.NONE)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        gl.bindTexture(gl.TEXTURE_2D, null)
+        return { tex, fb, rb: null, size, faces: [gl.TEXTURE_2D], so: true }
+      }
       this.passProfundidade = S
       return S
     }
@@ -4596,8 +4653,9 @@ void main() {
         const Q = QUAL_SOMBRA[S.q]
         return Math.min(k < 3 ? Q[1] : Q[2], gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE) || 512)
       }
-      S.sun = target(Math.min(QUAL_SOMBRA.media[0], gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048), false)
-      S.sun0 = target(S.sun.size, false)
+      S.sun = S.alvoSol(Math.min(QUAL_SOMBRA.media[0], gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048))
+      S.sun0 = S.alvoSol(S.sun.size)
+      S.semSol = this.v2 ? S.alvoSol(1).tex : null
       S.cubo = k => S.cubes[k] || (S.cubes[k] = target(S.tam(k), true))
       S.dummy2 = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, S.dummy2)
@@ -4626,8 +4684,8 @@ void main() {
       S.sig = []
       S.q = q
       const big = Math.min(QUAL_SOMBRA[q][0], gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048)
-      S.sun = S.target(big, false)
-      S.sun0 = S.target(big, false)
+      S.sun = S.alvoSol(big)
+      S.sun0 = S.alvoSol(big)
     }
     castSig (list) {
       const f = this.sigF || (this.sigF = new Float64Array(1))
@@ -4829,9 +4887,9 @@ void main() {
           if (S.sig[key] !== sig) {
             S.sig[key] = sig
             gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb)
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.tex, 0)
+            if (!T.so) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.tex, 0)
             gl.viewport(0, 0, T.size, T.size)
-            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+            gl.clear(T.so ? gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
             this.drawCasters(S, casters, o.assets, VP, [0, 0, 0, -1])
           }
           return VP
@@ -4841,9 +4899,15 @@ void main() {
           const k = foco > 0 ? foco : kp
           return o.cam.target || [C.eye[0] + fw[0] * k, C.eye[1] + fw[1] * k, C.eye[2] + fw[2] * k]
         }
-        S.sunVP = fit(R, S.sun, 'sun', at(R * 0.6))
         const R0 = longe > 0 ? Math.max(4, R * 0.3) : Math.min(8, R * 0.4)
         S.sunN = R > R0 * 1.5 ? 2 : 1
+        const bs = at(R * 0.6)
+        const u = S.longe
+        const espera = S.sunN > 1 && longe > 0 && !o.editor && u && u.R === R && u.tam === S.sun.size && this.quadro > u.q && this.quadro - u.q < 4 && Math.hypot(bs[0] - u.b[0], bs[1] - u.b[1], bs[2] - u.b[2]) < R * 0.06 && dot(d, u.d) > 0.9995
+        if (!espera) {
+          S.sunVP = fit(R, S.sun, 'sun', bs)
+          S.longe = { R, tam: S.sun.size, q: this.quadro, b: bs, d }
+        }
         if (S.sunN > 1) S.sunVP0 = fit(R0, S.sun0, 'sun0', at(R0 * 0.55))
         sunIdx = sun[1]
         S.sunK = [1 / S.sun.size, 1 / far, 2 * R0 / S.sun0.size, 2 * R / S.sun.size]
@@ -4885,8 +4949,8 @@ void main() {
       }
       gl.uniform1f(L.uSN, sunIdx >= 0 ? S.sunN : 0)
       gl.uniform4fv(L.uSP, sp)
-      unit(1, gl.TEXTURE_2D, sunIdx >= 0 ? S.sun.tex : S.dummy2)
-      unit(5, gl.TEXTURE_2D, sunIdx >= 0 && S.sunN > 1 ? S.sun0.tex : S.dummy2)
+      unit(1, gl.TEXTURE_2D, sunIdx >= 0 ? S.sun.tex : S.semSol || S.dummy2)
+      unit(5, gl.TEXTURE_2D, sunIdx >= 0 && S.sunN > 1 ? S.sun0.tex : S.semSol || S.dummy2)
       for (const k of ks) unit(cuboUnidade(k), gl.TEXTURE_CUBE_MAP, sp[k * 4 + 3] > 0 ? S.cubes[k].tex : S.dummyC)
       gl.activeTexture(gl.TEXTURE0)
     }
@@ -5153,7 +5217,7 @@ void main() {
       const misturada = m => lagoMaterial(m) || (m.alpha === undefined ? 1 : m.alpha) < 1 || m.texAlfa === 'suave' || m.texAlfa === 'somar'
       const vis = this.recorta(list, C, o)
       this.desenhados = vis.length
-      const opaque = vis.filter(x => !misturada(x[1]))
+      const opaque = this.ordena(vis.filter(x => !misturada(x[1])), C)
       const trans = vis.filter(x => misturada(x[1]))
       if (trans.length > 1) {
         const ex = C.eye[0]
@@ -5937,6 +6001,21 @@ void main() {
       }
       return { n, dados: d.subarray(0, n * 20) }
     }
+    temAmostras () {
+      if (this.fbAlvo) return !!(this.pp && this.pp.ms && this.fbAlvo === this.pp.ms)
+      if (this.amostrasTela === undefined) this.amostrasTela = this.gl.getParameter(this.gl.SAMPLES) > 1
+      return this.amostrasTela
+    }
+    ordena (list, C) {
+      if (list.length < 12) return list
+      const [x, y, z] = C.eye
+      for (const it of list) {
+        const e = it[0]
+        const l = it[2]
+        it[3] = l ? Math.max(0, Math.hypot(l[0] - x, l[1] - y, l[2] - z) - l[3]) : Math.hypot((e.x || 0) - x, (e.y || 0) - y, (e.z || 0) - z)
+      }
+      return list.sort((a, b) => (Number(a[1].ordem) || 0) - (Number(b[1].ordem) || 0) || a[3] - b[3])
+    }
     desenhaOpacos (opaque, o) {
       this.instLotes = 0
       if (!this.inst || opaque.length < 6) {
@@ -6166,7 +6245,10 @@ void main() {
         }
         const v = m.copias
         if (v) {
-          if (v.n > 0 && (!(v.raio > 0) || pl.every(p => p[0] * v.x + p[1] * v.y + p[2] * v.z + p[3] >= -v.raio))) vis.push(item)
+          if (v.n > 0 && (!(v.raio > 0) || pl.every(p => p[0] * v.x + p[1] * v.y + p[2] * v.z + p[3] >= -v.raio))) {
+            item[2] = v.raio > 0 ? [v.x, v.y, v.z, v.raio] : null
+            vis.push(item)
+          }
           continue
         }
         const simples = !m.arred && m.shape !== 'model' && m.shape !== 'editavel' && m.shape !== 'terreno'
@@ -6199,7 +6281,10 @@ void main() {
           fora = true
           break
         }
-        if (!fora) vis.push(item)
+        if (!fora) {
+          item[2] = [wx, wy, wz, r]
+          vis.push(item)
+        }
       }
       return vis
     }
@@ -6365,6 +6450,9 @@ void main() {
       gl.uniform1f(L.uAlpha, m.alpha === undefined ? 1 : m.alpha)
       if (L.uPlano) gl.uniform1f(L.uPlano, m.plano ? 1 : 0)
       if (L.uTexA) gl.uniform1f(L.uTexA, m.texAlfa === 'luz' ? 2 : m.texAlfa === 'suave' || m.texAlfa === 'somar' ? 1 : 0)
+      const cob = m.texAlfa === 'recorte' && useTex && !selected && !this.passeReflexo && this.der && this.temAmostras()
+      if (L.uCob) gl.uniform1f(L.uCob, cob ? 1 : 0)
+      if (cob) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
       if (L.uLuzC && m.texAlfa === 'luz') {
         const lc = hex(m.luzCor || '#ffd08a')
         gl.uniform3f(L.uLuzC, lc[0], lc[1], lc[2])
@@ -6424,6 +6512,7 @@ void main() {
         gl.uniform1f(L.uO, 0)
         gl.uniform1f(L.uLine, 0)
       }
+      if (cob) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
       gl.disable(gl.CULL_FACE)
       for (const a of ['aP', 'aN', 'aS', 'aU', 'aF', 'aL']) if (L[a] >= 0) gl.disableVertexAttribArray(L[a])
       if (G.c) this.corVertice(L.aVC, null)

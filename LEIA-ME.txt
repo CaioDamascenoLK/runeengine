@@ -1,10 +1,22 @@
-RUNE ENGINE 1.34.0
+RUNE ENGINE 1.34.1
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.34.1
+- Cenas 3D com sol ficaram bem mais leves: a sombra lê muito menos o mapa
+  por ponto da tela, com o mesmo resultado, e o que está na frente é
+  desenhado primeiro.
+- Folha, capim e grade com textura recortada têm a borda lisa.
+- mesh.ordem escolhe quem é desenhado depois. Com 1 no chão, a parte que
+  já está coberta não gasta nada.
+- rune.sombraQualidade('media') troca a sombra durante o jogo, e
+  rune.versao diz a versão da Rune que está rodando.
+- Instalar ou atualizar com a Rune antiga ainda aberta não dá mais o erro
+  de acesso negado no RuneEngine.old.exe.
 
 NOVO NA 1.34.0
 - Muita cópia da mesma malha de uma vez só: rune.copias(obj, n, dados)

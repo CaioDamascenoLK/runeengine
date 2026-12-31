@@ -282,8 +282,8 @@ func aplicarAtualizacao(exe, somas assetAtualizacao, projeto string) error {
 	if fechar != nil {
 		return fechar
 	}
-	if _, err := os.Lstat(antigo); !os.IsNotExist(err) {
-		return errors.New("já existe uma cópia anterior ao lado da Rune")
+	if err := os.Remove(antigo); err != nil && !os.IsNotExist(err) {
+		antigo = filepath.Join(pasta, fmt.Sprintf("RuneEngine.old-%d.exe", time.Now().Unix()))
 	}
 	if err := os.Rename(atual, antigo); err != nil {
 		return err
