@@ -1,3 +1,14 @@
+1.34.2 | LUZES EM MASSA E MENOS CHAMADAS DE WEBGL
+rune.luzes(nome, lista): lista de objetos { x, y, z, raio, cor, forca,
+angulo, dir } ou Float32Array com 12 números por luz: x, y, z, raio, r, g,
+b, cosseno da metade do facho (-2 ilumina pra todo lado), dx, dz e dois
+livres. Um terceiro valor diz quantas usar. rune.luzes(nome, null) apaga.
+rune.luzes({ forca, alcance, centro: [x, z] }) ajusta o mapa de luz: ele
+cobre "alcance" metros em volta da câmera e não faz sombra. Só WebGL2.
+Se o jogo também roda em versões velhas, confira se rune.luzes existe.
+O contexto do WebGL2 guarda o último valor de cada uniforme e cada
+textura. Código que mexe no gl precisa passar pelas funções dele.
+
 1.34.1 | SOMBRA LEVE E ORDEM DE DESENHO
 WebGL2: o mapa do Sol virou textura de profundidade com comparação na
 própria placa (9 leituras em alta, 4 em baixa). A sombra de longe é

@@ -87,6 +87,7 @@ const API = [
     ["rune.textura('mapa', canvas)", 'Usa um canvas como textura parada. Devolve o id pra usar em mesh.tex. Chame de novo quando o desenho mudar.'],
     ["rune.matriz(obj, m)", 'Põe o objeto direto numa matriz 4×4 do mundo (16 números). Rápido pra muita peça mexendo. rune.matriz(obj, null) volta ao normal.'],
     ["rune.copias(obj, n, dados)", 'Desenha n cópias da malha do objeto de uma vez. dados é um Float32Array com 20 números por cópia: matriz (16), cor (3) e um livre. Bom pra multidão e floresta.'],
+    ["rune.luzes('postes', lista)", "Liga centenas de luzes de uma vez, sem sombra: poste, farol, janela. lista tem { x, y, z, raio, cor, forca } e, pra virar facho, { angulo, dir: [x, z] }. rune.luzes('postes', null) apaga o grupo e rune.luzes({ forca: 0.5 }) regula todas."],
     ["rune.escala3D(0.7)", 'Desenha o 3D em resolução menor (0.3 a 1) pra ganhar FPS. O HUD continua nítido. Sem número, devolve o valor atual.'],
     ["rune.sombraQualidade('alta')", 'Troca a qualidade da sombra durante o jogo: baixa, media, alta ou ultra. Sem nada, devolve a atual.'],
     ['rune.versao', 'A versão da Rune que está rodando o jogo, como "1.34.1".'],

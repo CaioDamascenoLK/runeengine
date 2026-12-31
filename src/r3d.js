@@ -1756,6 +1756,11 @@ uniform vec4 uRK;
 uniform mat4 uRMM;
 uniform sampler2D uRM;
 uniform float uMolhaObj;
+#ifdef LUZES
+uniform highp sampler2DArray uCL;
+uniform vec4 uCLP;
+uniform float uCLY;
+#endif
 ${AGUA_GLSL}
 varying vec2 vLM;
 __CUBOS__
@@ -2077,6 +2082,31 @@ __CADEIA__
     } else nl *= sh;
     light += uPC[i] * nl * att * 1.35;
   }
+#ifdef LUZES
+  if (uCLP.w > 0.001) {
+    vec2 zq = (vW.xz - uCLP.xy) * uCLP.z + 0.5;
+    vec2 zb = abs(zq - 0.5);
+    float zm = max(zb.x, zb.y);
+    if (zm < 0.5) {
+      vec4 z0 = texture(uCL, vec3(zq, 0.0));
+      if (z0.a > 0.0004) {
+        vec4 z1 = texture(uCL, vec3(zq, 1.0)) / z0.a;
+        float zh = z1.z + uCLY - vW.y;
+        vec3 Lz = vec3(z1.x, zh, z1.y);
+        Lz /= max(length(Lz), 0.001);
+        float zu = clamp(length(z1.xy) / max(z1.w, 0.01), 0.0, 1.0);
+        float nz = uPlano > 0.5 ? 0.62 : mix(0.46, clamp(dot(N, Lz) * 0.74 + 0.26, 0.0, 1.0), zu * zu);
+        vec3 cz = z0.rgb * uCLP.w * nz * smoothstep(-2.4, 0.5, zh) / (1.0 + zh * zh * 0.018) * smoothstep(0.5, 0.43, zm);
+        if (pbr) {
+          vec3 Hz = normalize(Lz + V);
+          float nl = max(dot(N, Lz), 0.001);
+          spec += cz * nl * ggx(max(dot(N, Hz), 0.0), max(rough, 0.2)) * smithG(nv, nl, rough) * fres(max(dot(V, Hz), 0.0), F0) / max(4.0 * nv * nl, 0.001) * 3.14159;
+        }
+        light += cz * 1.35;
+      }
+    }
+  }
+#endif
   float agD = 0.0;
   if (uAg.x > 0.5 && vW.y < uAg.y) {
     agD = uAg.y - vW.y;
@@ -3346,6 +3376,39 @@ void main() {
     } else t = t.replace(/\battribute\s/g, 'in ').replace(/\bvarying\s/g, 'out ')
     return '#version 300 es\n' + t
   }
+  const LZVS = `#version 300 es
+precision highp float;
+in vec2 aP;
+in vec4 aL0;
+in vec4 aL1;
+in vec4 aL2;
+uniform vec4 uJ;
+out vec2 vD;
+flat out vec4 vA;
+flat out vec4 vB;
+void main() {
+  vD = aP * aL0.w;
+  vA = aL1;
+  vB = vec4(aL0.w, aL0.y - uJ.w, aL2.xy);
+  gl_Position = vec4((aL0.xz + vD - uJ.xy) * uJ.z, 0.0, 1.0);
+}`
+  const LZFS = `#version 300 es
+precision highp float;
+in vec2 vD;
+flat in vec4 vA;
+flat in vec4 vB;
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+void main() {
+  float d = length(vD);
+  float k = clamp(1.0 - d / max(vB.x, 0.001), 0.0, 1.0);
+  k *= k;
+  if (vA.w > -1.5) k *= smoothstep(vA.w, mix(vA.w, 1.0, 0.5), dot(vD / max(d, 0.001), vB.zw));
+  if (k <= 0.0) discard;
+  float w = k * max(dot(vA.rgb, vec3(0.3, 0.59, 0.11)), 0.0001);
+  o0 = vec4(vA.rgb * k, w);
+  o1 = vec4(-vD, vB.y, d) * w;
+}`
   const PPVS = `#version 300 es
 in vec2 aP;
 out vec2 vU;
@@ -3659,6 +3722,178 @@ void main() {
       this.fila.length = 0
     }
   }
+  const ATRIBUTOS = ['aP', 'aN', 'aS', 'aU', 'aF', 'aL', 'aVC', 'aI0', 'aI1', 'aI2', 'aI3', 'aIC']
+  const ATR_MALHA = ['aP', 'aN', 'aS', 'aU', 'aF', 'aL']
+  const coresLidas = new Map()
+  const corLida = c => {
+    let v = coresLidas.get(c)
+    if (!v) {
+      if (coresLidas.size > 4096) coresLidas.clear()
+      coresLidas.set(c, v = hex(c))
+    }
+    return v
+  }
+  const nomesNum = new Map()
+  const numDe = t => {
+    let i = nomesNum.get(t)
+    if (i === undefined) nomesNum.set(t, i = nomesNum.size + 1)
+    return i
+  }
+  const itemDe = e => {
+    let i = e._it
+    if (!i) {
+      i = [e, null, null, 0, null, [0, 0, 0, 0], numDe(e.id), undefined, 0, null, undefined, -1]
+      Object.defineProperty(e, '_it', { value: i, enumerable: false, writable: true, configurable: true })
+    }
+    i[1] = e.c.mesh
+    i[2] = null
+    return i
+  }
+  let geoVers = 0
+  const comMemoria = new WeakSet()
+  function memoriaGL (gl) {
+    if (comMemoria.has(gl)) return
+    comMemoria.add(gl)
+    const c = {}
+    for (const n of ['getUniformLocation', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform1i', 'uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'useProgram', 'enable', 'disable', 'activeTexture', 'bindTexture', 'deleteTexture', 'cullFace', 'bindBuffer', 'deleteBuffer', 'enableVertexAttribArray', 'disableVertexAttribArray', 'vertexAttribPointer', 'vertexAttribDivisor', 'bindVertexArray']) if (gl[n]) c[n] = gl[n].bind(gl)
+    const locs = new WeakMap()
+    gl.getUniformLocation = (p, n) => {
+      let m = locs.get(p)
+      if (!m) locs.set(p, m = new Map())
+      if (!m.has(n)) {
+        const l = c.getUniformLocation(p, n)
+        if (l) l.val = [NaN, NaN, NaN, NaN]
+        m.set(n, l)
+      }
+      return m.get(n)
+    }
+    gl.uniform1f = (l, x) => {
+      if (!l) return
+      const v = l.val
+      if (v[0] === x) return
+      v[0] = x
+      c.uniform1f(l, x)
+    }
+    gl.uniform1i = (l, x) => {
+      if (!l) return
+      const v = l.val
+      if (v[0] === x) return
+      v[0] = x
+      c.uniform1i(l, x)
+    }
+    gl.uniform2f = (l, x, y) => {
+      if (!l) return
+      const v = l.val
+      if (v[0] === x && v[1] === y) return
+      v[0] = x
+      v[1] = y
+      c.uniform2f(l, x, y)
+    }
+    gl.uniform3f = (l, x, y, z) => {
+      if (!l) return
+      const v = l.val
+      if (v[0] === x && v[1] === y && v[2] === z) return
+      v[0] = x
+      v[1] = y
+      v[2] = z
+      c.uniform3f(l, x, y, z)
+    }
+    gl.uniform4f = (l, x, y, z, w) => {
+      if (!l) return
+      const v = l.val
+      if (v[0] === x && v[1] === y && v[2] === z && v[3] === w) return
+      v[0] = x
+      v[1] = y
+      v[2] = z
+      v[3] = w
+      c.uniform4f(l, x, y, z, w)
+    }
+    for (const n of ['uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv']) {
+      gl[n] = (l, a) => {
+        if (!l) return
+        l.val[0] = NaN
+        c[n](l, a)
+      }
+    }
+    let prog
+    const caps = new Map()
+    gl.useProgram = p => {
+      if (p === prog) return
+      prog = p
+      c.useProgram(p)
+      if (caps.get(gl.SAMPLE_ALPHA_TO_COVERAGE)) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+    }
+    gl.enable = k => {
+      if (caps.get(k) === true) return
+      caps.set(k, true)
+      c.enable(k)
+    }
+    gl.disable = k => {
+      if (caps.get(k) === false) return
+      caps.set(k, false)
+      c.disable(k)
+    }
+    let face
+    gl.cullFace = f => {
+      if (f === face) return
+      face = f
+      c.cullFace(f)
+    }
+    let unidade = 0
+    const presas = []
+    gl.activeTexture = u => {
+      const n = u - gl.TEXTURE0
+      if (n === unidade) return
+      unidade = n
+      c.activeTexture(u)
+    }
+    gl.bindTexture = (tipo, t) => {
+      const m = presas[unidade] || (presas[unidade] = new Map())
+      if (m.get(tipo) === t) return
+      m.set(tipo, t)
+      c.bindTexture(tipo, t)
+    }
+    gl.deleteTexture = t => {
+      for (const m of presas) if (m) for (const [k, v] of m) if (v === t) m.delete(k)
+      c.deleteTexture(t)
+    }
+    let buf
+    gl.bindBuffer = (tipo, b) => {
+      if (tipo === gl.ARRAY_BUFFER) {
+        if (b === buf) return
+        buf = b
+      }
+      c.bindBuffer(tipo, b)
+    }
+    gl.deleteBuffer = b => {
+      if (b === buf) buf = undefined
+      c.deleteBuffer(b)
+    }
+    if (!c.bindVertexArray) return
+    let leve = null
+    const volta = () => {
+      leve = null
+      c.bindVertexArray(null)
+    }
+    gl.bindVertexArray = v => {
+      leve = null
+      c.bindVertexArray(v)
+    }
+    gl.vaoLeve = v => {
+      if (v === leve) return
+      leve = v
+      c.bindVertexArray(v)
+    }
+    for (const n of ['enableVertexAttribArray', 'disableVertexAttribArray', 'vertexAttribPointer', 'vertexAttribDivisor']) {
+      gl[n] = (...a) => {
+        if (leve) volta()
+        c[n](...a)
+      }
+    }
+    gl.soltaVao = () => {
+      if (leve) volta()
+    }
+  }
   class Renderer {
     liberar () {
       this.perfilAtivo?.liberar()
@@ -3684,6 +3919,8 @@ void main() {
       this.texs = {}
       if (!this.ok) return
       const gl = this.gl
+      memoriaGL(gl)
+      this.geoVer = ++geoVers
       this.der = this.v2 || !!gl.getExtension('OES_standard_derivatives')
       const unid = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) || 8
       this.cs = Math.min(512, gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE) || 512)
@@ -3726,7 +3963,7 @@ void main() {
           this.inst.dados = new Float32Array(20 * 256)
         }
       }
-      for (const u of ['uM', 'uV', 'uP', 'uO', 'uNFx', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uCob', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uPeixe', 'uRetro', 'uAfim']) this.loc[u] = gl.getUniformLocation(this.prog, u)
+      for (const u of ['uM', 'uV', 'uP', 'uO', 'uNFx', 'uCol', 'uTex', 'uUseTex', 'uTile', 'uToon', 'uLine', 'uInk', 'uSunDir', 'uSunCol', 'uAmb', 'uPL', 'uPC', 'uPD', 'uPK', 'uGlow', 'uAlpha', 'uTexA', 'uCob', 'uFogC', 'uFogD', 'uCam', 'uTM', 'uSc', 'uTS', 'uRep', 'uRot', 'uSS', 'uSS0', 'uSM', 'uSM0', 'uSN', 'uSI', 'uSK', 'uSC0', 'uSC1', 'uSC2', 'uSC3', 'uSC4', 'uSC5', 'uSC6', 'uSC7', 'uSP', 'uLMt', 'uLMon', 'uBump', 'uTexel', 'uNrm', 'uNrmOn', 'uSemLuz', 'uHDR', 'uPBR', 'uEnvTop', 'uSQ', 'uSZ', 'uTer', 'uT2', 'uT3', 'uTC', 'uTU', 'uTT', 'uTN', 'uMol', 'uRK', 'uRMM', 'uRM', 'uMolhaObj', 'uAg', 'uAgS', 'uAgL', 'uAgR', 'uAgF', 'uAgK', 'uAgO', 'uAgCam', 'uBal', 'uVen', 'uLuzC', 'uRefT', 'uRefl', 'uRefRes', 'uClipP', 'uClipOn', 'uPlano', 'uPeixe', 'uRetro', 'uAfim', 'uCL', 'uCLP', 'uCLY']) this.loc[u] = gl.getUniformLocation(this.prog, u)
       this.lloc = { aP: gl.getAttribLocation(this.lprog, 'aP'), uV: gl.getUniformLocation(this.lprog, 'uV'), uP: gl.getUniformLocation(this.lprog, 'uP'), uC: gl.getUniformLocation(this.lprog, 'uC') }
       this.lloc.aA = gl.getAttribLocation(this.lprog, 'aA')
       this.lloc.uChuva = gl.getUniformLocation(this.lprog, 'uChuva')
@@ -3790,7 +4027,7 @@ void main() {
         gl.deleteProgram(p)
         throw error
       }
-      gl.bindAttribLocation(p, 0, 'aP')
+      ATRIBUTOS.forEach((a, i) => gl.bindAttribLocation(p, i, a))
       gl.linkProgram(p)
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
         const msg = gl.getProgramInfoLog(p)
@@ -3849,8 +4086,89 @@ void main() {
     geo (key, make) {
       if (this.geos[key]) return this.geos[key]
       const r = this.upload(make())
+      r.fixa = this.v2
       this.geos[key] = r
       return r
+    }
+    vaoDe (G, copias) {
+      const nome = copias ? 'vi' : 'va'
+      if (G[nome]) return G[nome]
+      const va = this.montaVao(G, copias ? this.inst.buf : null)
+      G[nome] = va
+      return va
+    }
+    montaVao (G, bufCopias) {
+      const gl = this.gl
+      const va = gl.createVertexArray()
+      gl.bindVertexArray(va)
+      const bind = (loc, b, n, tipo, norm) => {
+        if (!b) return
+        gl.bindBuffer(gl.ARRAY_BUFFER, b)
+        gl.enableVertexAttribArray(loc)
+        gl.vertexAttribPointer(loc, n, tipo || gl.FLOAT, !!norm, 0, 0)
+      }
+      bind(0, G.p, 3)
+      bind(1, G.n, 3)
+      bind(2, G.s, 3)
+      bind(3, G.u, 2)
+      bind(4, G.f || G.n, 3)
+      bind(6, G.c, 4, gl.UNSIGNED_BYTE, true)
+      if (bufCopias) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufCopias)
+        for (const j of [0, 1, 2, 3, 4]) {
+          gl.enableVertexAttribArray(7 + j)
+          gl.vertexAttribPointer(7 + j, 4, gl.FLOAT, false, 80, j * 16)
+          gl.vertexAttribDivisor(7 + j, 1)
+        }
+      }
+      gl.bindVertexArray(null)
+      return va
+    }
+    copiasGPU (c) {
+      const gl = this.gl
+      const todas = this.copiasBuf || (this.copiasBuf = new Map())
+      let q = c.gpu
+      if (!q || q.dona !== this) {
+        if (todas.size > 80) {
+          for (const [k, x] of todas) {
+            if (x.ref.deref()) continue
+            todas.delete(k)
+            gl.deleteBuffer(x.b)
+            if (x.va) gl.deleteVertexArray(x.va)
+          }
+        }
+        q = { dona: this, b: gl.createBuffer(), v: -1, tam: 0, va: null, G: null, ref: new WeakRef(c) }
+        Object.defineProperty(c, 'gpu', { value: q, writable: true, configurable: true, enumerable: false })
+        todas.set(q, q)
+      }
+      if (q.v !== c.v) {
+        q.v = c.v
+        const d = c.dados.length > c.n * 20 ? c.dados.subarray(0, c.n * 20) : c.dados
+        gl.bindBuffer(gl.ARRAY_BUFFER, q.b)
+        if (d.byteLength > q.tam || q.tam > d.byteLength * 4 + 65536) {
+          gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW)
+          q.tam = d.byteLength
+        } else gl.bufferSubData(gl.ARRAY_BUFFER, 0, d)
+      }
+      return q
+    }
+    vaoCopias (G, c) {
+      const q = this.copiasGPU(c)
+      if (q.va && q.G === G) return q.va
+      if (q.va) {
+        this.gl.soltaVao()
+        this.gl.deleteVertexArray(q.va)
+      }
+      q.G = G
+      q.va = this.montaVao(G, q.b)
+      return q.va
+    }
+    ligaAtr (loc, b, n) {
+      if (!(loc >= 0)) return
+      const gl = this.gl
+      gl.bindBuffer(gl.ARRAY_BUFFER, b)
+      gl.enableVertexAttribArray(loc)
+      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0)
     }
     corVertice (loc, b) {
       if (!(loc >= 0)) return
@@ -3946,6 +4264,16 @@ void main() {
       return { g: c.out, p: c.p, n: c.n, s: c.s, u: G.u, f: null, count: g.count }
     }
     geoBase (m, assets, e) {
+      if (m.shape === 'model' && m.model) {
+        const M_ = this.geosM || (this.geosM = new Map())
+        let G = M_.get(m.model)
+        if (G) return G
+        if (assets && assets.model[m.model]) {
+          G = this.geo('m:' + m.model, () => assets.model[m.model])
+          M_.set(m.model, G)
+          return G
+        }
+      }
       const bw = Number(m.arred) || 0
       if (m.shape === 'terreno') {
         if (!m.ter) m.ter = TER.novo(129, 64)
@@ -4070,8 +4398,14 @@ void main() {
           delete this.texs[k]
         }
       }
+      if (this.geosM?.delete(key)) this.geoVer = ++geoVers
       const g = this.geos['m:' + key]
       if (g) {
+        for (const v of [g.va, g.vi]) {
+          if (!v) continue
+          this.gl.soltaVao()
+          this.gl.deleteVertexArray(v)
+        }
         for (const b of [g.p, g.n, g.s, g.u, g.f, g.l, g.c]) if (b) this.gl.deleteBuffer(b)
         delete this.geos['m:' + key]
       }
@@ -4688,39 +5022,31 @@ void main() {
       S.sun0 = S.alvoSol(big)
     }
     castSig (list) {
-      const f = this.sigF || (this.sigF = new Float64Array(1))
-      const u = this.sigU || (this.sigU = new Uint32Array(f.buffer))
-      const nomes = this.sigNomes || (this.sigNomes = new Map())
+      const skins = this.skins && this.skins.size ? this.skins : null
       let a = 2166136261
       let b = 5381
-      const num = v => {
-        f[0] = v || 0
-        a = Math.imul(Math.imul(a ^ u[0], 16777619) ^ u[1], 16777619)
-        b = (Math.imul(b, 33) + u[0] | 0) ^ u[1]
-      }
-      const txt = t => {
-        let i = nomes.get(t)
-        if (i === undefined) nomes.set(t, i = nomes.size + 1)
-        num(i)
-      }
-      for (const [e, m] of list) {
-        txt(e.id)
-        num(e.x)
-        num(e.y)
-        num(e.z)
-        num(e.rx)
-        num(e.ry)
-        num(e.rz)
-        num(e.sx)
-        num(e.sy)
-        num(e.sz)
-        txt(m.shape)
-        num(m.geo ? m.geo.ver + 1 : 0)
-        num(m.ter ? m.ter.ver + 1 : 0)
-        if (m.copias) num(m.copias.v + 1)
-        txt(m.modelSombra || m.model || '')
-        const sk = this.skins ? this.skins.get(e) : null
-        if (sk) num(Number(sk.stamp) + 1)
+      for (const it of list) {
+        const e = it[0]
+        const m = it[1]
+        const modelo = m.modelSombra || m.model || m.shape
+        if (it[7] !== modelo) {
+          it[7] = modelo
+          it[8] = numDe(modelo)
+        }
+        a = Math.imul(a ^ it[6], 16777619)
+        a = Math.imul(a ^ it[8], 16777619)
+        a = Math.imul(a ^ (e.x * 512 | 0), 16777619)
+        a = Math.imul(a ^ (e.y * 512 | 0), 16777619)
+        a = Math.imul(a ^ (e.z * 512 | 0), 16777619)
+        b = Math.imul(b, 33) + (e.rx * 64 | 0) | 0
+        b = Math.imul(b, 33) + (e.ry * 64 | 0) | 0
+        b = Math.imul(b, 33) + (e.rz * 64 | 0) | 0
+        b = Math.imul(b, 33) + (e.sx * 256 | 0) ^ (e.sy * 256 | 0) << 9 ^ (e.sz * 256 | 0) << 18
+        if (m.geo) b = Math.imul(b, 33) + (m.geo.ver | 0) + 1 | 0
+        if (m.ter) b = Math.imul(b, 33) + (m.ter.ver | 0) + 7 | 0
+        if (m.copias) b = Math.imul(b, 33) + m.copias.v + 3 | 0
+        const sk = skins ? skins.get(e) : null
+        if (sk) b = Math.imul(b, 33) + (Number(sk.stamp) * 1000 | 0) | 0
       }
       return list.length + ':' + a + ':' + b
     }
@@ -4805,8 +5131,7 @@ void main() {
     copiasSombra (S, G, c) {
       const gl = this.gl
       if (!this.inst || !(c.n > 0) || !S.copias || S.copias.some(l => l < 0)) return
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.inst.buf)
-      gl.bufferData(gl.ARRAY_BUFFER, c.dados.length > c.n * 20 ? c.dados.subarray(0, c.n * 20) : c.dados, gl.STREAM_DRAW)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.copiasGPU(c).b)
       S.copias.forEach((l, j) => {
         gl.enableVertexAttribArray(l)
         gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 80, j * 16)
@@ -4856,7 +5181,14 @@ void main() {
         gl.activeTexture(gl.TEXTURE0)
         return
       }
-      const casters = (o.extra || []).concat(o.ents).filter(e => e.c.mesh && !e.hide && e.active !== false && e.c.mesh.sombra !== false && !e.c.mesh.naCamera && (e.c.mesh.alpha === undefined ? 1 : e.c.mesh.alpha) >= 0.5).map(e => [e, e.c.mesh])
+      const casters = []
+      for (const l of [o.extra, o.ents]) {
+        if (!l) continue
+        for (const e of l) {
+          const m = e.c.mesh
+          if (m && !e.hide && e.active !== false && m.sombra !== false && !m.naCamera && (m.alpha === undefined ? 1 : m.alpha) >= 0.5) casters.push(itemDe(e))
+        }
+      }
       gl.useProgram(S.prog)
       gl.disable(gl.CULL_FACE)
       gl.disable(gl.BLEND)
@@ -5021,9 +5353,10 @@ void main() {
       }
     }
     programasMaterial (o) {
-      const lista = shaderLista(o, 'glsl')
-      if (!lista.size) return null
-      const chave = JSON.stringify(Array.from(lista.keys()))
+      const crua = shaderLista(o, 'glsl')
+      if (!crua.size) return null
+      const lista = crua.size < 2 ? crua : new Map(Array.from(crua.keys()).sort().map((c, i) => [c, i + 1]))
+      const chave = lista.size < 2 ? lista.keys().next().value : JSON.stringify(Array.from(lista.keys()))
       if (this.materiais.has(chave)) return this.materiais.get(chave)
       const boas = new Map()
       for (const codigo of lista.keys()) {
@@ -5051,6 +5384,7 @@ void main() {
       return dados
     }
     renderCena (o) {
+      if (o.luzes) this.ligaLuzes()
       const mat = this.programasMaterial(o)
       if (!mat) return this.renderCenaBase(o)
       this.prog = mat.prog
@@ -5111,6 +5445,8 @@ void main() {
       gl.useProgram(this.prog)
       if (this.loc.uSemLuz) gl.uniform1f(this.loc.uSemLuz, 0)
       const L = this.loc
+      gl.vertexAttrib4f(6, 1, 1, 1, 1)
+      gl.vertexAttrib2f(5, 0, 0)
       gl.uniform1f(L.uHDR, usaPost && this.pp.hdr ? 1 : 0)
       if (L.uRetro) {
         const rt = o.retro && !o.transparent ? o.retro : null
@@ -5178,6 +5514,7 @@ void main() {
       gl.uniform1i(L.uTex, 0)
       this.perfilAtivo?.marca('sombras')
       this.shadows(o, lights, C)
+      this.mapaLuzes(o, C)
       this.perfilAtivo?.marca('chuva')
       this.chuvaUniforms(o, C)
       this.perfilAtivo?.marca('visibilidade')
@@ -5206,7 +5543,7 @@ void main() {
           }
           continue
         }
-        if (e.c.mesh) list.push([e, e.c.mesh])
+        if (e.c.mesh) list.push(itemDe(e))
         else if (o.editor && Math.hypot((e.x || 0) - C.eye[0], (e.y || 0) - C.eye[1], (e.z || 0) - C.eye[2]) > 0.6) {
           if (e.c.light) list.push([e, { shape: 'sphere', color: e.c.light.color, glow: 1, toon: false, outline: 0, alpha: 1, gizmo: 0.25 }])
           else if (e.c.camera) list.push([e, { shape: 'cone', color: '#7ef3ff', glow: 0.4, toon: true, outline: 0.02, alpha: 1, gizmo: 0.45, cam: true }])
@@ -5545,6 +5882,133 @@ void main() {
         this.alvo()
       }
       return { VP, tex: T.tex, size: T.size, far }
+    }
+    ligaLuzes () {
+      if (this.luzesOk !== undefined) return this.luzesOk
+      const gl = this.gl
+      this.luzesOk = false
+      if (!this.v2 || !gl.getExtension('EXT_color_buffer_float')) return false
+      try {
+        const nc = this.nc - 1
+        const fs = '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1\n#define SOMBRAHW 1\n#define LUZES 1\n' + fsCubos(nc, this.cs, this.ter4)
+        const prog = this.program(VS, fs)
+        const N = 512
+        const tex = gl.createTexture()
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex)
+        gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, N, N, 2)
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v)
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null)
+        const fb = gl.createFramebuffer()
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, 0)
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, tex, 0, 1)
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+        const pronto = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        if (!pronto) throw new Error('alvo')
+        const p = this.program(LZVS, LZFS)
+        const quad = gl.createBuffer()
+        gl.bindBuffer(gl.ARRAY_BUFFER, quad)
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW)
+        this.lz = { N, tex, fb, p, quad, uJ: gl.getUniformLocation(p, 'uJ'), aP: gl.getAttribLocation(p, 'aP'), at: ['aL0', 'aL1', 'aL2'].map(a => gl.getAttribLocation(p, a)), grupos: new Map(), sig: '', un: cuboUnidade(nc) }
+        for (const u of Object.keys(this.loc)) this.loc[u] = /^a[A-Z]/.test(u) ? gl.getAttribLocation(prog, u) : gl.getUniformLocation(prog, u)
+        if (this.inst) this.inst.locs = ['aI0', 'aI1', 'aI2', 'aI3', 'aIC'].map(a => this.loc[a])
+        for (const m of this.materiais.values()) if (m) gl.deleteProgram(m.prog)
+        this.materiais.clear()
+        gl.deleteProgram(this.prog)
+        this.prog = prog
+        this.nc = nc
+        this.fsMaterial = fs
+        this.baseMaterial = { prog, loc: this.loc, inst: this.inst?.locs }
+        this.luzesOk = true
+      } catch (err) {
+        console.warn('Rune 3D: sem luzes em massa. ' + (err && err.message ? err.message : ''))
+      }
+      return this.luzesOk
+    }
+    mapaLuzes (o, C) {
+      const L = this.loc
+      if (!L.uCLP) return
+      const gl = this.gl
+      const z = o.luzes
+      const T = this.lz
+      const perto = z && z.n > 0 && z.forca > 0.001 && !o.transparent
+      if (!perto) {
+        gl.uniform1i(L.uCL, T.un)
+        gl.uniform4f(L.uCLP, 0, 0, 0, 0)
+        return
+      }
+      const R = Math.max(10, Math.min(4000, Number(z.alcance) || 120))
+      const px = 2 * R / T.N
+      const h = Math.hypot(C.fw[0], C.fw[2])
+      const k = z.centro ? 0 : R * 0.6 * Math.min(1, h * 1.4) / Math.max(h, 0.001)
+      const cx = Math.round((z.centro ? z.centro[0] : C.eye[0] + C.fw[0] * k) / px) * px
+      const cz = Math.round((z.centro ? z.centro[1] : C.eye[2] + C.fw[2] * k) / px) * px
+      const base = Math.round(C.eye[1] / 16) * 16
+      let sig = cx + ',' + cz + ',' + R + ',' + base
+      for (const [id, g] of z.grupos) sig += ';' + id + g.v
+      if (sig !== T.sig) {
+        T.sig = sig
+        for (const id of T.grupos.keys()) {
+          if (z.grupos.has(id)) continue
+          const q = T.grupos.get(id)
+          gl.deleteBuffer(q.b)
+          gl.deleteVertexArray(q.va)
+          T.grupos.delete(id)
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb)
+        gl.viewport(0, 0, T.N, T.N)
+        gl.clearColor(0, 0, 0, 0)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.disable(gl.DEPTH_TEST)
+        gl.disable(gl.CULL_FACE)
+        gl.enable(gl.BLEND)
+        gl.blendFunc(gl.ONE, gl.ONE)
+        gl.useProgram(T.p)
+        gl.uniform4f(T.uJ, cx, cz, 1 / R, base)
+        for (const [id, g] of z.grupos) {
+          if (!(g.n > 0)) continue
+          let q = T.grupos.get(id)
+          if (!q) {
+            q = { b: gl.createBuffer(), va: gl.createVertexArray(), v: -1, tam: 0 }
+            T.grupos.set(id, q)
+            gl.bindVertexArray(q.va)
+            gl.bindBuffer(gl.ARRAY_BUFFER, T.quad)
+            gl.enableVertexAttribArray(T.aP)
+            gl.vertexAttribPointer(T.aP, 2, gl.FLOAT, false, 0, 0)
+            gl.bindBuffer(gl.ARRAY_BUFFER, q.b)
+            T.at.forEach((a, i) => {
+              gl.enableVertexAttribArray(a)
+              gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 48, i * 16)
+              gl.vertexAttribDivisor(a, 1)
+            })
+          } else gl.bindVertexArray(q.va)
+          if (q.v !== g.v) {
+            q.v = g.v
+            const d = g.dados.subarray(0, g.n * 12)
+            gl.bindBuffer(gl.ARRAY_BUFFER, q.b)
+            if (d.byteLength > q.tam) {
+              gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW)
+              q.tam = d.byteLength
+            } else gl.bufferSubData(gl.ARRAY_BUFFER, 0, d)
+          }
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, g.n)
+        }
+        gl.bindVertexArray(null)
+        gl.disable(gl.BLEND)
+        gl.enable(gl.DEPTH_TEST)
+        const bg = hex(o.scene.bg)
+        gl.clearColor(bg[0], bg[1], bg[2], o.transparent ? 0 : 1)
+        this.alvo()
+        gl.useProgram(this.prog)
+      }
+      gl.activeTexture(gl.TEXTURE0 + T.un)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, T.tex)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.uniform1i(L.uCL, T.un)
+      gl.uniform4f(L.uCLP, cx, cz, 1 / (2 * R), Math.min(4, z.forca))
+      gl.uniform1f(L.uCLY, base)
     }
     alvo () {
       const gl = this.gl
@@ -6012,7 +6476,10 @@ void main() {
       for (const it of list) {
         const e = it[0]
         const l = it[2]
-        it[3] = l ? Math.max(0, Math.hypot(l[0] - x, l[1] - y, l[2] - z) - l[3]) : Math.hypot((e.x || 0) - x, (e.y || 0) - y, (e.z || 0) - z)
+        const a = l ? l[0] - x : (e.x || 0) - x
+        const b = l ? l[1] - y : (e.y || 0) - y
+        const c = l ? l[2] - z : (e.z || 0) - z
+        it[3] = Math.max(0, Math.sqrt(a * a + b * b + c * c) - (l ? l[3] : 0))
       }
       return list.sort((a, b) => (Number(a[1].ordem) || 0) - (Number(b[1].ordem) || 0) || a[3] - b[3])
     }
@@ -6023,17 +6490,25 @@ void main() {
         return
       }
       const grupos = new Map()
+      const quantos = this.quantasGeo || (this.quantasGeo = new Map())
+      quantos.clear()
+      for (const x of opaque) {
+        const G = x[1].copias ? null : x.length > 8 ? this.geoItem(x, o) : this.geoVisivel(x[1], o, x[0], false)
+        x[4] = G
+        if (G) quantos.set(G, (quantos.get(G) || 0) + 1)
+      }
       for (const x of opaque) {
         if (x[1].copias) {
           this.drawMesh(x[0], x[1], o, false, x[1].copias)
           continue
         }
-        const k = this.chaveInst(x[0], x[1], o)
+        const G = x[4]
+        x[4] = null
+        const k = quantos.get(G) < 3 ? null : this.chaveInst(x[0], x[1], o)
         if (k === null) {
-          this.drawMesh(x[0], x[1], o, false)
+          this.drawMesh(x[0], x[1], o, false, null, G)
           continue
         }
-        const G = this.geoVisivel(x[1], o, x[0], false)
         let porG = grupos.get(G)
         if (!porG) {
           porG = new Map()
@@ -6231,21 +6706,41 @@ void main() {
       }
       return pl
     }
+    geoItem (it, o) {
+      const m = it[1]
+      if (m.shape !== 'model' || (this.skins && this.skins.size)) return this.geoVisivel(m, o, it[0], false)
+      if (it[10] === m.model && it[11] === this.geoVer) return it[9]
+      it[9] = this.geoFor(m, o.assets, it[0])
+      it[10] = m.model
+      it[11] = this.geoVer
+      return it[9]
+    }
     recorta (list, C, o, VP) {
       if (list.length < 40 || o.semFrustum) return list
-      const pl = this.planos(VP || M.mul(C.P, C.V))
+      const pl = this.planosF || (this.planosF = new Float64Array(24))
+      this.planos(VP || M.mul(C.P, C.V)).forEach((p, i) => pl.set(p, i * 4))
       const limites = this.limitesGeos || (this.limitesGeos = new WeakMap())
       const formas = Object.create(null)
       const vis = []
+      const skins = this.skins && this.skins.size ? this.skins : null
+      const dentro = (x, y, z, r) => {
+        let i = 0
+        while (i < 24) {
+          if (pl[i] * x + pl[i + 1] * y + pl[i + 2] * z + pl[i + 3] < -r) return false
+          i += 4
+        }
+        return true
+      }
       for (const item of list) {
-        const [e, m] = item
-        if (m !== e.c.mesh || m.naCamera || m.cam || m.gizmo || m.geo?.raw || this.camMs?.has(e) || this.skins?.has(e)) {
+        const e = item[0]
+        const m = item[1]
+        if (m !== e.c.mesh || m.naCamera || m.cam || m.gizmo || m.geo?.raw || this.camMs?.has(e) || skins?.has(e)) {
           vis.push(item)
           continue
         }
         const v = m.copias
         if (v) {
-          if (v.n > 0 && (!(v.raio > 0) || pl.every(p => p[0] * v.x + p[1] * v.y + p[2] * v.z + p[3] >= -v.raio))) {
+          if (v.n > 0 && (!(v.raio > 0) || dentro(v.x, v.y, v.z, v.raio))) {
             item[2] = v.raio > 0 ? [v.x, v.y, v.z, v.raio] : null
             vis.push(item)
           }
@@ -6254,7 +6749,7 @@ void main() {
         const simples = !m.arred && m.shape !== 'model' && m.shape !== 'editavel' && m.shape !== 'terreno'
         let b = simples ? formas[m.shape] : null
         if (!b) {
-          const g = this.geoFor(m, o.assets, e)?.g
+          const g = (item.length > 8 && !skins && m.shape === 'model' ? this.geoItem(item, o) : this.geoFor(m, o.assets, e))?.g
           if (!g?.min || !g?.max) {
             vis.push(item)
             continue
@@ -6268,7 +6763,7 @@ void main() {
           if (simples) formas[m.shape] = b
         }
         const sx = e.sx, sy = e.sy, sz = e.sz
-        const r = b.r * Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) + Math.max(0, Number(m.outline) || 0) * 3 + Math.max(0, Number(m.balanco) || 0) * 1.5 + 0.05
+        const r = b.r * Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) + (m.outline > 0 ? Number(m.outline) * 3 : 0) + (m.balanco > 0 ? Number(m.balanco) * 1.5 : 0) + 0.05
         let wx = (e.x || 0) + sx * b.x, wy = (e.y || 0) + sy * b.y, wz = (e.z || 0) + sz * b.z
         if (e._W || ((b.x || b.y || b.z) && (e.rx || e.ry || e.rz))) {
           const W = this.model(e, m)
@@ -6276,13 +6771,13 @@ void main() {
           wy = W[1] * b.x + W[5] * b.y + W[9] * b.z + W[13]
           wz = W[2] * b.x + W[6] * b.y + W[10] * b.z + W[14]
         }
-        let fora = false
-        for (const p of pl) if (p[0] * wx + p[1] * wy + p[2] * wz + p[3] < -r) {
-          fora = true
-          break
-        }
-        if (!fora) {
-          item[2] = [wx, wy, wz, r]
+        if (dentro(wx, wy, wz, r)) {
+          const q = item[5] || (item[5] = [0, 0, 0, 0])
+          q[0] = wx
+          q[1] = wy
+          q[2] = wz
+          q[3] = r
+          item[2] = q
           vis.push(item)
         }
       }
@@ -6335,29 +6830,27 @@ void main() {
         })))
       })
     }
-    drawMesh (e, m, o, selected, inst) {
+    drawMesh (e, m, o, selected, inst, G) {
       if (inst && (!(inst.n > 0) || !this.inst)) return
       const gl = this.gl
       const L = this.loc
-      const G = this.geoVisivel(m, o, e, selected)
+      if (!G) G = this.geoVisivel(m, o, e, selected)
       if (L.uShaderMaterial) gl.uniform1i(L.uShaderMaterial, this.shaderMateriais?.get(shaderFonte(e.c.shader, 'glsl')) || 0)
       if (L.uShaderTempo) gl.uniform1f(L.uShaderTempo, this.tAgua || 0)
-      const bind = (loc, b, n) => {
-        if (loc < 0) return
-        gl.bindBuffer(gl.ARRAY_BUFFER, b)
-        gl.enableVertexAttribArray(loc)
-        gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0)
-      }
-      bind(L.aP, G.p, 3)
-      bind(L.aN, G.n, 3)
-      bind(L.aS, G.s, 3)
-      bind(L.aU, G.u, 2)
-      bind(L.aF, G.f || G.n, 3)
-      this.corVertice(L.aVC, G.c)
       const meta = m.shape === 'model' && o.assets && o.assets.meta ? o.assets.meta[m.model] : null
       const lmImg = G.l && meta && meta.lm && m.luzPronta !== false && o.assets.img[meta.lm] ? o.assets.img[meta.lm].frames[0] : null
+      const va = !G.fixa || lmImg || L.aL !== 5 ? null : !inst ? this.vaoDe(G) : L.aIC !== 11 ? null : inst === m.copias ? this.vaoCopias(G, inst) : this.vaoDe(G, true)
+      if (va) gl.vaoLeve(va)
+      else {
+        this.ligaAtr(L.aP, G.p, 3)
+        this.ligaAtr(L.aN, G.n, 3)
+        this.ligaAtr(L.aS, G.s, 3)
+        this.ligaAtr(L.aU, G.u, 2)
+        this.ligaAtr(L.aF, G.f || G.n, 3)
+        this.corVertice(L.aVC, G.c)
+      }
       if (lmImg) {
-        bind(L.aL, G.l, 2)
+        this.ligaAtr(L.aL, G.l, 2)
         gl.activeTexture(gl.TEXTURE6)
         gl.bindTexture(gl.TEXTURE_2D, this.tex(meta.lm, lmImg, false, 'lm'))
         gl.activeTexture(gl.TEXTURE0)
@@ -6374,28 +6867,32 @@ void main() {
             gl.uniform4f(L.uRefl, Number(m.reflexo) || 0, Number(m.reflexoOnda) || 0, pl.molhado && m.molha !== false ? 1 : 0, 1)
           } else gl.uniform4f(L.uRefl, 0, 0, 0, 0)
         }
-        if (L.aL >= 0) {
+        if (!va && L.aL >= 0) {
           gl.disableVertexAttribArray(L.aL)
           gl.vertexAttrib2f(L.aL, 0, 0)
         }
         gl.uniform1f(L.uLMon, 0)
       }
       gl.uniformMatrix4fv(L.uM, false, this.model(e, m))
-      const col = hex(m.color)
+      const col = corLida(m.color)
       const bf = m.brilhoFator === undefined ? 1 : m.brilhoFator
       if (inst && inst !== m.copias) gl.uniform3f(L.uCol, 1, 1, 1)
       else gl.uniform3f(L.uCol, col[0] * bf, col[1] * bf, col[2] * bf)
       if (inst) {
         const I = this.inst
-        gl.bindBuffer(gl.ARRAY_BUFFER, I.buf)
-        gl.bufferData(gl.ARRAY_BUFFER, inst.dados.length > inst.n * 20 ? inst.dados.subarray(0, inst.n * 20) : inst.dados, gl.STREAM_DRAW)
-        I.locs.forEach((loc, j) => {
-          gl.enableVertexAttribArray(loc)
-          gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 80, j * 16)
-          I.div(loc, 1)
-        })
+        if (!va || inst !== m.copias) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, I.buf)
+          gl.bufferData(gl.ARRAY_BUFFER, inst.dados.length > inst.n * 20 ? inst.dados.subarray(0, inst.n * 20) : inst.dados, gl.STREAM_DRAW)
+        }
+        if (!va) {
+          I.locs.forEach((loc, j) => {
+            gl.enableVertexAttribArray(loc)
+            gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 80, j * 16)
+            I.div(loc, 1)
+          })
+        }
         gl.uniform1f(L.uInst, 1)
-      }
+      } else gl.uniform1f(L.uInst, 0)
       const multi = !m.tex && meta && meta.mats && G.g && G.g.groups
       let useTex = 0
       const viva = m.texViva && o.viva ? o.viva(m.texViva) : null
@@ -6450,9 +6947,10 @@ void main() {
       gl.uniform1f(L.uAlpha, m.alpha === undefined ? 1 : m.alpha)
       if (L.uPlano) gl.uniform1f(L.uPlano, m.plano ? 1 : 0)
       if (L.uTexA) gl.uniform1f(L.uTexA, m.texAlfa === 'luz' ? 2 : m.texAlfa === 'suave' || m.texAlfa === 'somar' ? 1 : 0)
-      const cob = m.texAlfa === 'recorte' && useTex && !selected && !this.passeReflexo && this.der && this.temAmostras()
+      const cob = m.texAlfa === 'recorte' && useTex && !(m.alpha < 1) && !selected && !this.passeReflexo && this.der && this.temAmostras()
       if (L.uCob) gl.uniform1f(L.uCob, cob ? 1 : 0)
       if (cob) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+      else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
       if (L.uLuzC && m.texAlfa === 'luz') {
         const lc = hex(m.luzCor || '#ffd08a')
         gl.uniform3f(L.uLuzC, lc[0], lc[1], lc[2])
@@ -6461,9 +6959,9 @@ void main() {
       if (!selected) {
         gl.uniform1f(L.uLine, 0)
         gl.uniform1f(L.uO, 0)
-        gl.enable(gl.CULL_FACE)
         gl.cullFace(gl.BACK)
         if (m.shape === 'plane' || m.shape === 'editavel' || m.shape === 'model') gl.disable(gl.CULL_FACE)
+        else gl.enable(gl.CULL_FACE)
         if (multi) {
           const base = hex(m.color)
           for (const gr of G.g.groups) {
@@ -6512,9 +7010,9 @@ void main() {
         gl.uniform1f(L.uO, 0)
         gl.uniform1f(L.uLine, 0)
       }
-      if (cob) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
       gl.disable(gl.CULL_FACE)
-      for (const a of ['aP', 'aN', 'aS', 'aU', 'aF', 'aL']) if (L[a] >= 0) gl.disableVertexAttribArray(L[a])
+      if (va) return
+      for (const a of ATR_MALHA) if (L[a] >= 0) gl.disableVertexAttribArray(L[a])
       if (G.c) this.corVertice(L.aVC, null)
       if (inst) {
         for (const loc of this.inst.locs) {

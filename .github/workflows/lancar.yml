@@ -1,4 +1,4 @@
-# Compila a Rune e, quando a versão do src/core.js ainda não tem release, publica os downloads.
+# Compila a Rune e, quando a versão do src/core.js ainda não tem release, testa num Windows de verdade e publica os downloads.
 name: Lançar versão
 
 on:
@@ -10,8 +10,11 @@ permissions:
   contents: write
 
 jobs:
-  lancar:
+  montar:
     runs-on: ubuntu-latest
+    outputs:
+      nova: ${{ steps.v.outputs.nova }}
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,13 +33,48 @@ jobs:
       - name: Compilar (Windows, instalador, Linux e portátil)
         if: steps.v.outputs.nova == '1'
         run: python3 build.py --portatil
-      - name: Publicar
+      - uses: actions/upload-artifact@v4
         if: steps.v.outputs.nova == '1'
+        with:
+          name: pacotes
+          if-no-files-found: error
+          path: |
+            dist/RuneEngine-Instalador.exe
+            dist/RuneEngine.exe
+            dist/RuneEngine-*-linux.tar.gz
+            dist/rune-engine.html
+            dist/RuneEngine-*-portatil.zip
+            dist/SHA256SUMS.txt
+  windows:
+    needs: montar
+    if: needs.montar.outputs.nova == '1'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacotes
+          path: dist
+      - name: Instalar, abrir, atualizar, desinstalar e passar o antivírus
+        shell: pwsh
+        run: ./testes/windows.ps1 -Dist dist
+  publicar:
+    needs: [montar, windows]
+    if: needs.montar.outputs.nova == '1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacotes
+          path: dist
+      - name: Publicar
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          V: ${{ steps.v.outputs.version }}
+          V: ${{ needs.montar.outputs.version }}
         run: |
+          (cd dist && sha256sum -c SHA256SUMS.txt)
           awk -v v="NOVO NA $V" '$0==v{p=1;print "Novo na " substr($0,9);next} p&&/^NOVO NA /{exit} p' LEIA-ME.txt > notas.txt
           printf '\nDownloads\n- RuneEngine-Instalador.exe: instalador para Windows\n- RuneEngine.exe: Windows sem instalar\n- RuneEngine-%s-linux.tar.gz: Linux (tem instalar.sh dentro)\n- rune-engine.html: abre direto no navegador\n- RuneEngine-%s-portatil.zip: tudo junto, com o código-fonte\n' "$V" "$V" >> notas.txt
-          gh release create "v$V" --title "Rune Engine $V" --notes-file notas.txt \
+          gh release create "v$V" --target "$GITHUB_SHA" --title "Rune Engine $V" --notes-file notas.txt \
             dist/RuneEngine-Instalador.exe dist/RuneEngine.exe "dist/RuneEngine-$V-linux.tar.gz" dist/rune-engine.html "dist/RuneEngine-$V-portatil.zip" dist/SHA256SUMS.txt

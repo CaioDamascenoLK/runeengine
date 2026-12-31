@@ -1,5 +1,5 @@
 const Rune = (() => {
-  const VERSION = '1.34.1'
+  const VERSION = '1.34.2'
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v
   const lerp = (a, b, t) => a + (b - a) * t
   let uidN = 0
@@ -6439,6 +6439,7 @@ function aoClicar (e) {
         return sc.sombraQualidade || 'media'
       },
       copias: (obj, n, dados, op) => G.copias(obj, n, dados, op),
+      luzes: (nome, lista, n) => G.luzes(nome, lista, n),
       pararMusica: f => G.stopMusic(f),
       volumeMusica: v => {
         G.musicVol = clamp(Number(v) || 0, 0, 1)
@@ -7882,6 +7883,7 @@ function aoClicar (e) {
       this.contacts = new Set()
       for (const L of this.layers) this.dropLayer(L)
       this.scene = clone(sc)
+      this.luzesG = null
       this.hudEstado = new Map()
       this.hudForca = {}
       this.balas = []
@@ -8115,7 +8117,7 @@ function aoClicar (e) {
       if (this.temHier) hierPassa(this.ents, e => this.tresDe(e), (p, nome) => this.ossoMat(p, nome))
     }
     esquece3 (id) {
-      for (const r of [this.r3, ...this.layers.map(L => L.r3)]) if (r && r.ok) r.forget(id)
+      for (const r of [this.r3, ...this.layers.map(L => L.r3), ...(this.r3v ? this.r3v.values() : [])]) if (r && r.ok) r.forget(id)
     }
     malha (nome, d) {
       const id = 'malha:' + nome
@@ -8228,6 +8230,35 @@ function aoClicar (e) {
       k.v++
       if (op) for (const c of ['x', 'y', 'z', 'raio']) if (Number.isFinite(Number(op[c]))) k[c] = Number(op[c])
       return k
+    }
+    luzes (nome, lista, n) {
+      const z = this.luzesG || (this.luzesG = { grupos: new Map(), n: 0, forca: 1, alcance: 120, centro: null })
+      if (nome && typeof nome === 'object') {
+        for (const k of ['forca', 'alcance']) if (Number.isFinite(Number(nome[k]))) z[k] = Math.max(0, Number(nome[k]))
+        if (nome.centro !== undefined) z.centro = Array.isArray(nome.centro) && nome.centro.every(v => Number.isFinite(v)) ? nome.centro.slice(0, 2) : null
+        return z
+      }
+      const id = String(nome)
+      const ant = z.grupos.get(id)
+      if (!lista) z.grupos.delete(id)
+      else {
+        let d = lista
+        if (!(d instanceof Float32Array)) {
+          d = new Float32Array(lista.length * 12)
+          lista.forEach((l, i) => {
+            const c = hexRgb(l.cor || '#ffd9a0')
+            const f = l.forca === undefined ? 1 : Number(l.forca) || 0
+            const g = l.dir || [0, 0, 0]
+            const m = Math.hypot(g[0], g[2]) || 1
+            d.set([Number(l.x) || 0, Number(l.y) || 0, Number(l.z) || 0, Number(l.raio) || 8, c[0] * f, c[1] * f, c[2] * f, l.dir ? Math.cos((Number(l.angulo) || 30) * Math.PI / 180) : -2, g[0] / m, g[2] / m, 0, 0], i * 12)
+          })
+        }
+        const max = Math.floor(d.length / 12)
+        z.grupos.set(id, { dados: d, n: n === undefined ? max : Math.max(0, Math.min(max, Math.floor(Number(n) || 0))), v: (ant ? ant.v : 0) + 1 })
+      }
+      z.n = 0
+      for (const g of z.grupos.values()) z.n += g.n
+      return z.grupos.get(id) || null
     }
     escala3D (v) {
       if (v !== undefined) {
@@ -11520,7 +11551,7 @@ function aoClicar (e) {
       const cle = world.find(x => x.c.clima && x._cl && x.active !== false && x.c.clima.on !== false)
       const clo = cle ? climaOp(cle, cle._cl, this.t) : null
       const chc = !ce && cle && cle._cl.cfg ? chuvaOp(cle._cl.cfg, cle._cl.ch, this.t) : null
-      return { retro, clima: clo, noite: clo ? clo.noite : undefined, agua: ae ? aguaOp(ae) : null, peixes, chuva: ce ? chuvaOp(ce.c.chuva, ce._ch, this.t) : chc, viva: this.vivaFn || (this.vivaFn = k => this.texViva(k)), ents: world, assets: this.assets, cam, scene: L.scene, pixel: this.P.pixel, time: this.t, transparent: !base, look: partLook, parts: world.filter(e => e._pt && e.c.particles && e.active !== false).map(e => [e, e._pt]), liq: world.filter(e => e._lq && e.c.liquido && e.active !== false).map(e => [e, e._lq]), liqs: LIQS, extra: world.filter(e => e._c3 && e.c.mole && e.active !== false).map(e => clothEnt(e, e._c3)).concat(TER.extras(world)).concat(this.marcas && L === (this.layers.find(x => x.is3D) || null) ? Array.from(this.marcas.values()) : []).concat(peixes).concat(s3), skins: new Map(world.filter(e => e._skin && e.c.esqueleto && e.active !== false).map(e => [e, e._skin])) }
+      return { retro, luzes: this.luzesG || null, clima: clo, noite: clo ? clo.noite : undefined, agua: ae ? aguaOp(ae) : null, peixes, chuva: ce ? chuvaOp(ce.c.chuva, ce._ch, this.t) : chc, viva: this.vivaFn || (this.vivaFn = k => this.texViva(k)), ents: world, assets: this.assets, cam, scene: L.scene, pixel: this.P.pixel, time: this.t, transparent: !base, look: partLook, parts: world.filter(e => e._pt && e.c.particles && e.active !== false).map(e => [e, e._pt]), liq: world.filter(e => e._lq && e.c.liquido && e.active !== false).map(e => [e, e._lq]), liqs: LIQS, extra: world.filter(e => e._c3 && e.c.mole && e.active !== false).map(e => clothEnt(e, e._c3)).concat(TER.extras(world)).concat(this.marcas && L === (this.layers.find(x => x.is3D) || null) ? Array.from(this.marcas.values()) : []).concat(peixes).concat(s3), skins: new Map(world.filter(e => e._skin && e.c.esqueleto && e.active !== false).map(e => [e, e._skin])) }
     }
     navSig () {
       if (this._navSigT !== undefined && this.t - this._navSigT < 0.5) return this._navSigV

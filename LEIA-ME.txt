@@ -1,10 +1,25 @@
-RUNE ENGINE 1.34.1
+RUNE ENGINE 1.34.2
 ==================
 
 Uma engine pra fazer jogos 2D e 3D e exportar em .exe. A lógica do jogo pode
 ser feita com Runas (blocos ligados por fios, no estilo dos Blueprints da
 Unreal) ou com JavaScript, e as duas coisas podem conviver no mesmo objeto.
 
+
+NOVO NA 1.34.2
+- Luz de verdade em quantidade: rune.luzes(nome, lista) liga centenas de
+  luzes de uma vez, com cor, alcance e facho. Serve pra rua iluminada,
+  farol e janela acesa de noite.
+- Cena 3D cheia ficou bem mais leve pro processador. Num jogo grande, cada
+  quadro faz perto de sete vezes menos chamadas pra placa de vídeo.
+- Vidro com textura recortada volta a ser transparente com o
+  antisserrilhado ligado.
+- Malha trocada durante o jogo muda também na imagem das câmeras de
+  vigilância.
+- O instalador não usa mais o PowerShell, que costuma deixar antivírus
+  desconfiado. Cada versão nova agora só sai depois de ser instalada,
+  aberta, atualizada e desinstalada num Windows de verdade, com o
+  Defender ligado.
 
 NOVO NA 1.34.1
 - Cenas 3D com sol ficaram bem mais leves: a sombra lê muito menos o mapa
