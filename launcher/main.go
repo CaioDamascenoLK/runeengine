@@ -62,7 +62,7 @@ func main() {
 			}
 		}
 		if a == "--desinstalar" {
-			desinstalar()
+			desinstalar(temArg(args, "--silencioso"))
 			return
 		}
 	}
@@ -123,6 +123,15 @@ func main() {
 	}
 	abrirJanela(base() + "/")
 	http.Serve(ln, rotas())
+}
+
+func temArg(args []string, q string) bool {
+	for _, a := range args {
+		if a == q {
+			return true
+		}
+	}
+	return false
 }
 
 func pedirFrente() bool {

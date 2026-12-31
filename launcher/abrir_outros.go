@@ -25,7 +25,7 @@ func avisar(msg string) {
 	fmt.Fprintln(os.Stderr, msg)
 }
 
-func desinstalar() {
+func desinstalar(calado bool) {
 	avisar("A desinstalação é só pro Windows.")
 }
 

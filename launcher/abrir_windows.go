@@ -3,11 +3,12 @@
 package main
 
 import (
+	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -72,8 +73,8 @@ func apagarChave(k string) {
 	regApagarArv.Call(hkcu, uintptr(unsafe.Pointer(p)))
 }
 
-func desinstalar() {
-	if !perguntar("Remover a Rune Engine deste computador?\n\nSeus projetos .rune continuam onde estão.") {
+func desinstalar(calado bool) {
+	if !calado && !perguntar("Remover a Rune Engine deste computador?\n\nSeus projetos .rune continuam onde estão.") {
 		return
 	}
 	exe, _ := os.Executable()
@@ -91,11 +92,23 @@ func desinstalar() {
 	}
 	mudouAssoc.Call(0x08000000, 0, 0, 0)
 	if strings.EqualFold(filepath.Base(pasta), "Rune Engine") {
-		c := exec.Command("cmd.exe")
-		c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000, CmdLine: `cmd.exe /c ping -n 3 127.0.0.1 >nul & rmdir /s /q "` + pasta + `"`}
-		c.Start()
+		apagarPasta(pasta, exe)
 	}
-	avisar("A Rune Engine foi removida.")
+	if !calado {
+		avisar("A Rune Engine foi removida.")
+	}
+}
+
+func apagarPasta(pasta, exe string) {
+	fora := filepath.Join(os.TempDir(), fmt.Sprintf("RuneEngine-removida-%d.exe", time.Now().Unix()))
+	os.Chdir(os.TempDir())
+	os.Rename(exe, fora)
+	for i := 0; i < 12; i++ {
+		if os.RemoveAll(pasta) == nil {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 }
 
 func abrirJanelaApp(u string) bool {

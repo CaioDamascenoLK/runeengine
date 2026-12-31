@@ -59,7 +59,7 @@ func main() {
 	if silencioso {
 		r, err := instalar(opcoes{Area: true, Assoc: true})
 		if err != nil {
-			avisar("Não deu pra instalar: " + err.Error())
+			fmt.Fprintln(os.Stderr, "Não deu pra instalar: "+err.Error())
 			os.Exit(1)
 		}
 		fmt.Println(r)

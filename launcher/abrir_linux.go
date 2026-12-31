@@ -105,6 +105,6 @@ func semJanelaApp() {
 	avisar("Não achei o Google Chrome nem o Chromium, então a Rune Engine vai abrir no seu navegador padrão.\nPra ela abrir na janela própria, instale o Chrome, o Chromium, o Edge ou o Brave.")
 }
 
-func desinstalar() {
+func desinstalar(calado bool) {
 	avisar("Pra desinstalar no Linux, rode: ~/.local/share/RuneEngine/desinstalar.sh")
 }

@@ -1,41 +1,40 @@
-# Passa os executáveis pelo Microsoft Defender antes de publicar.
-name: Antivírus
+name: Teste no Windows
 
 on:
   push:
-    branches: [rune/antivirus]
+    branches: ['rune/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  releases:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - run: python3 build.py --instalador
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/RuneEngine-Instalador.exe
+            dist/RuneEngine.exe
+  windows:
+    needs: montar
     runs-on: windows-latest
     steps:
-      - name: Ligar o Defender
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+      - name: Instalar, abrir, atualizar, desinstalar e passar o antivírus
         shell: pwsh
-        run: |
-          Get-Service WinDefend | Format-List Status, StartType
-          try { Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -CloudBlockLevel High -CloudExtendedTimeout 50 -ErrorAction Stop } catch { "preferencia: $_" }
-          try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop } catch { "tempo real: $_" }
-          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate | Select-Object -Last 3
-          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ValidateMapsConnection | Select-Object -Last 3
-          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
-      - name: Examinar o que já foi publicado
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          foreach ($v in 'v1.34.1','v1.34.0','v1.32.20') {
-            New-Item -ItemType Directory -Force "pub\$v" | Out-Null
-            gh release download $v --repo $env:GITHUB_REPOSITORY --dir "pub\$v" --pattern "*.exe" --clobber
-          }
-          Get-ChildItem pub -Recurse -Filter *.exe | ForEach-Object {
-            "===== $($_.FullName)  $((Get-FileHash $_.FullName).Hash.Substring(0,16))"
-            & $mp -Scan -ScanType 3 -File $_.FullName -DisableRemediation
-            "codigo $LASTEXITCODE"
-          }
-          Get-MpThreatDetection | Format-List ThreatID, Resources, InitialDetectionTime
-          Get-MpThreat | Format-List ThreatName, SeverityID, Resources
+        run: ./testes/windows.ps1 -Dist dist

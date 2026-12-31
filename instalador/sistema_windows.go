@@ -3,13 +3,10 @@
 package main
 
 import (
-	"encoding/base64"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"syscall"
-	"unicode/utf16"
 	"unsafe"
 )
 
@@ -122,23 +119,6 @@ func numero(k, nome string, valor uint32) error {
 	return nil
 }
 
-func aspas(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
-}
-
-func powershell(script string) (string, error) {
-	u := utf16.Encode([]rune(script))
-	b := make([]byte, len(u)*2)
-	for i, c := range u {
-		b[i*2] = byte(c)
-		b[i*2+1] = byte(c >> 8)
-	}
-	c := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", base64.StdEncoding.EncodeToString(b))
-	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	out, err := c.Output()
-	return string(out), err
-}
-
 func registrar(dest string, o opcoes, total int64) ([]string, error) {
 	exe := filepath.Join(dest, "RuneEngine.exe")
 	ico := filepath.Join(dest, "rune-arquivo.ico")
@@ -167,27 +147,7 @@ func registrar(dest string, o opcoes, total int64) ([]string, error) {
 		texto(`Software\Classes\RuneEngine.Projeto\DefaultIcon`, "", `"`+ico+`"`)
 		texto(`Software\Classes\RuneEngine.Projeto\shell\open\command`, "", `"`+exe+`" "%1"`)
 	}
-	script := strings.Join([]string{
-		"$w = New-Object -ComObject WScript.Shell",
-		"$alvo = " + aspas(exe),
-		"$pasta = " + aspas(dest),
-		"$lista = @([Environment]::GetFolderPath('Programs'))",
-	}, "\n")
-	if o.Area {
-		script += "\n$lista += [Environment]::GetFolderPath('Desktop')"
-	}
-	script += "\nforeach ($d in $lista) {\n$l = Join-Path $d 'Rune Engine.lnk'\n$s = $w.CreateShortcut($l)\n$s.TargetPath = $alvo\n$s.WorkingDirectory = $pasta\n$s.IconLocation = $alvo + ',0'\n$s.Description = 'Rune Engine: faça jogos 2D e 3D'\n$s.Save()\nWrite-Output $l\n}" + "\n$l2 = Join-Path ([Environment]::GetFolderPath('Programs')) 'Rune Engine (navegador).lnk'\n$s2 = $w.CreateShortcut($l2)\n$s2.TargetPath = $alvo\n$s2.Arguments = '--navegador'\n$s2.WorkingDirectory = $pasta\n$s2.IconLocation = $alvo + ',0'\n$s2.Description = 'Rune Engine aberta pelo navegador, do jeito antigo'\n$s2.Save()\nWrite-Output $l2"
-	out, err := powershell(script)
-	var atalhos []string
-	for _, l := range strings.Split(out, "\n") {
-		l = strings.TrimSpace(l)
-		if strings.HasSuffix(strings.ToLower(l), ".lnk") {
-			atalhos = append(atalhos, l)
-		}
-	}
-	if err != nil && len(atalhos) == 0 {
-		atalhos = nil
-	}
+	atalhos := criarAtalhos(exe, dest, o.Area)
 	mudouAssoc.Call(0x08000000, 0, 0, 0)
 	return atalhos, nil
 }

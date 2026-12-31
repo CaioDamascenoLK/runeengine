@@ -53,7 +53,7 @@ def go_build(pasta, saida, goos='windows'):
     go = shutil.which('go')
     if not go:
         sys.exit('Pra gerar os executáveis, instale o Go: https://go.dev/dl/')
-    flags = '-s -w -H windowsgui' if goos == 'windows' else '-s -w'
+    flags = '-s -w' if goos != 'windows' else '-w -H windowsgui' if pasta == STUB else '-H windowsgui'
     subprocess.run([go, 'build', '-trimpath', '-ldflags', flags, '-o', str(saida), '.'], cwd=pasta, env=go_env(goos), check=True)
 
 
